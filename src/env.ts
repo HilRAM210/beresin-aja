@@ -3,5 +3,49 @@ import { defineEnvVars } from '@sveltejs/kit/env';
 export const variables = defineEnvVars({
 	DATABASE_URL: {
 		description: 'Connection string PostgreSQL (lokal atau Neon)'
+	},
+
+	// Google OAuth2
+	GOOGLE_CLIENT_ID: {
+		description: 'Client ID OAuth2 Google'
+	},
+	GOOGLE_CLIENT_SECRET: {
+		description: 'Client secret OAuth2 Google'
+	},
+	GOOGLE_REDIRECT_URI: {
+		description: 'Redirect URI OAuth2, harus terdaftar di Google Console'
+	},
+
+	// Google Maps
+	GOOGLE_MAPS_API_KEY: {
+		description: 'API key Google Maps untuk dipakai di browser',
+		public: true
+	},
+
+	// Cloudflare R2 (S3 API)
+	CLOUDFLARE_ACCOUNT_ID: {
+		description: 'Account ID Cloudflare'
+	},
+	CLOUDFLARE_API_TOKEN: {
+		description: 'API token Cloudflare untuk REST API (opsional, bukan untuk S3)'
+	},
+	R2_ACCOUNT_ID: {
+		description: 'Account ID Cloudflare untuk endpoint R2'
+	},
+	R2_ACCESS_KEY_ID: {
+		description: 'Access Key ID token S3 Cloudflare R2'
+	},
+	R2_SECRET_ACCESS_KEY: {
+		description: 'Secret Access Key token S3 Cloudflare R2'
+	},
+	R2_BUCKET: {
+		description: 'Nama bucket R2'
+	},
+	R2_ENDPOINT: {
+		description: 'Endpoint S3 API Cloudflare R2'
+	},
+	R2_PUBLIC_URL: {
+		description: 'URL publik bucket R2 (custom domain atau r2.dev)',
+		public: true
 	}
 });
