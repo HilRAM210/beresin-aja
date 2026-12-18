@@ -1,56 +1,108 @@
-# sv
+# Beresin Aja
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+PWA mobile-first untuk pelaporan, pembersihan, dan verifikasi sampah liar di Provinsi Banten — pelapor, pembersih, dan verifikator dibayar poin yang bisa ditukar voucher.
 
-## Creating a project
+> **Status**: MVP dalam pengembangan (mengikuti `docs/plans/04-phase-implementation.md`).
+> Sumber kebutuhan lengkap: [`docs/plans/PRD.md`](docs/plans/PRD.md).
 
-If you're seeing this, you've probably already done this step. Congrats!
+## Tech Stack
 
-```sh
-# create a new project
-npx sv create my-app
-```
+| Lapisan | Pilihan |
+| --- | --- |
+| Frontend/app | SvelteKit 3 + Svelte 5 (runes), mobile-first PWA |
+| Styling | Tailwind CSS v4 (`@theme`), Lucide icons, font Plus Jakarta Sans |
+| Backend/ORM | Drizzle ORM + PostgreSQL (driver `postgres`, aman PgBouncer/Neon) |
+| Object storage | Cloudflare R2 (S3 API via `aws4fetch`) |
+| Maps | Google Maps JS API + Geolocation HTML5 |
+| Auth | Google OAuth2 + email/password (Argon2id), sesi cookie HttpOnly |
+| Scheduler | `node-cron` di proses `@sveltejs/adapter-node` (mulai Fase 7) |
 
-To recreate this project with the same configuration:
+## Prasyarat
 
-```sh
-# recreate this project
-npx sv@1.8.0 create --template minimal --types ts --install npm .
-```
+- **Node.js ≥ 22.17** (wajib untuk SvelteKit 3)
+- **PostgreSQL** lokal (mis. `postgres://postgres:password@127.0.0.1:5432/laporsampah`) atau Neon
+- Kredensial **Google Cloud** (OAuth2 Client ID/Secret + Maps API key) — bisa dilewati dulu untuk UI, tapi login Google & peta butuh ini
+- Kredensial **Cloudflare R2** (untuk foto) — opsional saat development awal, wajib sejak Fase 2 (unggah foto)
 
-## Adding features
-
-Add features to your project with `sv add`:
-
-```sh
-npx sv add
-```
-
-For example, to add Tailwind CSS:
+## Menjalankan
 
 ```sh
-npx sv add tailwindcss
+# 1. Install dependensi
+npm install
+
+# 2. Siapkan environment
+cp .env.example .env
+# lalu isi nilai-nilainya (lihat tabel di bawah)
+
+# 3. Siapkan database (buat DB dulu, mis. `createdb laporsampah` untuk lokal)
+npm run db:migrate     # terapkan migrasi (folder drizzle/)
+npm run db:seed        # seed config, akun admin pertama, voucher contoh (idempoten)
+
+# 4. Jalankan dev server
+npm run dev            # → http://localhost:5173
 ```
 
-## Developing
+### Variabel `.env`
 
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+| Variabel | Wajib? | Fungsi |
+| --- | --- | --- |
+| `DATABASE_URL` | ✅ | Koneksi PostgreSQL |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | ✅ untuk login Google | OAuth2 Google |
+| `GOOGLE_MAPS_API_KEY` | ✅ untuk peta | Google Maps JS API (dipakai di browser) |
+| `R2_*` (`R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_URL`, dst.) | ✅ sejak unggah foto | Cloudflare R2 (bucket privat) |
+| `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | Opsional | Estimasi bracket sampah (OpenAI-compatible vision) |
+| `CRON_SECRET` | Fase 7 | Proteksi endpoint `/api/jobs/[job]` |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Opsional | Akun admin pertama untuk `npm run db:seed` |
 
-```sh
-npm run dev
+**Google Console**: daftarkan `GOOGLE_REDIRECT_URI` persis di *Authorized redirect URIs*, untuk lokal: `http://localhost:5173/auth/google/callback`.
 
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
+### Akun demo (hasil seed)
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | `admin@beresinaja.local` | `admin12345` |
+| Petugas | `rina@beresinaja.local` | `petugas123` *(dibuat manual, area Serang)* |
+
+Ganti password sebelum dipakai di luar development.
+
+## Script yang Tersedia
+
+| Perintah | Fungsi |
+| --- | --- |
+| `npm run dev` | Dev server |
+| `npm run build` / `npm run preview` | Build produksi (`build/`, adapter-node) & preview |
+| `npm run check` | `svelte-check` + type check (target: 0 error) |
+| `npm test` / `npm run test:watch` | Unit test (vitest) |
+| `npm run db:generate` | Generate migrasi dari perubahan `src/lib/server/db/schema.ts` |
+| `npm run db:migrate` | Terapkan migrasi ke database |
+| `npm run db:push` | Push skema langsung (eksperimen lokal, tanpa file migrasi) |
+| `npm run db:seed` | Seed idempoten: config `app_config`, akun admin, voucher contoh |
+
+## Struktur Singkat
+
+```
+drizzle/            # migrasi versioned (drizzle-kit)
+scripts/seed.ts     # seed idempoten (dijalankan di luar runtime SvelteKit)
+src/
+  hooks.server.ts   # isi event.locals.user dari cookie sesi
+  env.ts            # definisi env typed (defineEnvVars)
+  lib/
+    components/     # ui/ (design system) + layout/ (PhoneShell, SidebarShell)
+    server/
+      auth/         # password, session, google oauth, rate-limit, guards
+      services/     # config, audit, geo, points, reports/state, storage/r2
+      db/           # schema Drizzle + koneksi
+  routes/
+    (auth)          # login, register
+    (user)          # beranda, laporan, profil, voucher
+    (petugas)       # triage, verifikasi, tugas, peta, riwayat
+    (admin)         # dashboard, laporan, pengguna, petugas, voucher, config, audit, sampling, hotspot
+    auth/google     # alur OAuth Google
 ```
 
-## Building
+## Catatan Pengembangan
 
-To create a production version of your app:
-
-```sh
-npm run build
-```
-
-You can preview the production build with `npm run preview`.
-
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+- **Alias `#lib`**: SvelteKit 3 menghapus modul `$lib` — import dari `src/lib` pakai `#lib/...` (subpath imports di `package.json`).
+- **Jalankan migrasi setiap ganti schema** via `npm run db:generate` + `npm run db:migrate` (bukan `db:push`) agar riwayat migrasi tetap utuh.
+- **Unit test** fokus ke logika murni (state machine, poin, geo, config) — tidak butuh DB. Test integrasi/E2E menyusul di fase terkait.
+- **Rencana lengkap**: `docs/plans/00-overview.md` (fondasi & keputusan teknis), `01/02/03-role-*.md` (alur per role), `04-phase-implementation.md` (urutan eksekusi & tracking).
