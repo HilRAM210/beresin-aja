@@ -47,5 +47,25 @@ export const variables = defineEnvVars({
 	R2_PUBLIC_URL: {
 		description: 'URL publik bucket R2 (custom domain atau r2.dev)',
 		public: true
+	},
+
+	// AI estimasi bracket (OpenAI-compatible vision) — optional di fase awal
+	AI_BASE_URL: {
+		description: 'Base URL endpoint OpenAI-compatible (mis. https://api.openai.com/v1)',
+		schema: (value: string | undefined) => value ?? ''
+	},
+	AI_API_KEY: {
+		description: 'API key untuk endpoint vision AI',
+		schema: (value: string | undefined) => value ?? ''
+	},
+	AI_MODEL: {
+		description: 'Nama model vision untuk estimasi bracket',
+		schema: (value: string | undefined) => value ?? ''
+	},
+
+	// Cron jobs (Fase 7) — proteksi endpoint /api/jobs/[job]
+	CRON_SECRET: {
+		description: 'Secret untuk memanggil endpoint cron manual (fallback)',
+		schema: (value: string | undefined) => value ?? ''
 	}
 });
