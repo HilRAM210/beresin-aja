@@ -1,0 +1,27 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+
+	let {
+		tone = 'neutral',
+		children
+	}: {
+		tone?: 'neutral' | 'brand' | 'amber' | 'sky' | 'rose';
+		children?: Snippet;
+	} = $props();
+
+	const tones: Record<string, string> = {
+		neutral: 'bg-white border-line text-[#52625b]',
+		brand: 'bg-brand-50 border-brand-200 text-brand-700',
+		amber: 'bg-amber-50 border-amber-200 text-amber-700',
+		sky: 'bg-sky-50 border-sky-200 text-sky-700',
+		rose: 'bg-rose-50 border-rose-200 text-rose-700'
+	};
+</script>
+
+<span
+	class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap {tones[
+		tone
+	]}"
+>
+	{@render children?.()}
+</span>

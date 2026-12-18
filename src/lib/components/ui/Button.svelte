@@ -1,0 +1,45 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+
+	let {
+		type = 'button',
+		variant = 'primary',
+		size = 'md',
+		full = false,
+		disabled = false,
+		onclick,
+		children
+	}: {
+		type?: 'button' | 'submit' | 'reset';
+		variant?: 'primary' | 'secondary' | 'outline' | 'danger' | 'warn';
+		size?: 'sm' | 'md';
+		full?: boolean;
+		disabled?: boolean;
+		onclick?: (e: MouseEvent) => void;
+		children?: Snippet;
+	} = $props();
+
+	const variants: Record<string, string> = {
+		primary: 'bg-brand-600 text-white shadow-soft hover:bg-brand-700',
+		secondary: 'bg-white text-ink border border-line hover:bg-surface',
+		outline: 'bg-white text-[#52625b] border border-line hover:bg-surface',
+		danger: 'bg-white text-rose-600 border border-rose-200 hover:bg-rose-50',
+		warn: 'bg-white text-orange-700 border border-orange-200 hover:bg-orange-50'
+	};
+
+	const sizes: Record<string, string> = {
+		sm: 'px-3 py-2 text-xs rounded-xl gap-1.5',
+		md: 'px-5 py-3.5 text-sm rounded-2xl gap-2'
+	};
+</script>
+
+<button
+	{type}
+	{disabled}
+	{onclick}
+	class="inline-flex items-center justify-center font-bold transition-colors disabled:opacity-50 disabled:pointer-events-none {variants[
+		variant
+	]} {sizes[size]} {full ? 'w-full' : ''}"
+>
+	{@render children?.()}
+</button>
