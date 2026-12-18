@@ -1,1 +1,49 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/plus-jakarta-sans';
+
+/* Design tokens port dari prototype (docs/prototype-*.html) ke Tailwind v4.
+   Lihat docs/plans/00-overview.md §3. */
+@theme {
+	--font-sans:
+		'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+
+	--color-brand-50: #f0fdf6;
+	--color-brand-100: #dcfce9;
+	--color-brand-200: #bbf7d4;
+	--color-brand-300: #86efb0;
+	--color-brand-400: #4ade80;
+	--color-brand-500: #22a861;
+	--color-brand-600: #168a4d;
+	--color-brand-700: #157041;
+	--color-brand-800: #165c37;
+	--color-brand-900: #134c2f;
+
+	--color-ink: #14231b;
+	--color-muted: #6b7c74;
+	--color-surface: #f6faf8;
+	--color-line: #e6eeea;
+
+	--shadow-soft: 0 8px 24px rgba(20, 35, 27, 0.08);
+	--shadow-card: 0 2px 10px rgba(20, 35, 27, 0.05);
+}
+
+@layer base {
+	html {
+		font-family: var(--font-sans);
+		-webkit-text-size-adjust: 100%;
+	}
+
+	body {
+		background: #edf3f0;
+		color: var(--color-ink);
+	}
+
+	/* Shell admin/petugas memakai background lebih terang */
+	body.shell-desktop {
+		background: #f3f8f6;
+	}
+
+	::selection {
+		background: var(--color-brand-200);
+	}
+}
