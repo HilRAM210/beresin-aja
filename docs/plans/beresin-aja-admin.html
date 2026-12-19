@@ -1,0 +1,1154 @@
+﻿<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Beresin Aja — Admin Dashboard</title>
+  <meta name="description" content="Dashboard admin Beresin Aja untuk mengelola laporan, pengguna, petugas, voucher, dan konfigurasi." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Plus Jakarta Sans', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: { 50:'#f0fdf6',100:'#dcfce9',200:'#bbf7d4',300:'#86efb0',400:'#4ade80',500:'#22a861',600:'#168a4d',700:'#157041',800:'#165c37',900:'#134c2f' },
+            ink: '#14231b',
+            muted: '#6b7c74',
+            surface: '#f6faf8',
+            line: '#e6eeea',
+            side: '#ffffff'
+          },
+          boxShadow: {
+            soft: '0 8px 24px rgba(20,35,27,.08)',
+            card: '0 2px 10px rgba(20,35,27,.05)'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif; background:#f3f8f6; color:#14231b; }
+    .sidebar-link { display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:14px; color:#5f7068; font-weight:600; font-size:14px; transition:all .15s ease; width:100%; }
+    .sidebar-link:hover { background:#f4faf7; color:#14231b; }
+    .sidebar-link.active { background:#168a4d; color:#fff; box-shadow:0 8px 18px rgba(22,138,77,.20); }
+    .sidebar-link .icon { width:20px; height:20px; flex-shrink:0; }
+    .menu-label { font-size:11px; font-weight:800; letter-spacing:.12em; color:#8a9892; text-transform:uppercase; padding:0 14px; margin:18px 0 10px; }
+    .stat-card { background:#fff; border:1px solid #e6eeea; border-radius:22px; padding:22px; box-shadow:0 2px 10px rgba(20,35,27,.04); }
+    .panel { background:#fff; border:1px solid #e6eeea; border-radius:24px; box-shadow:0 2px 10px rgba(20,35,27,.04); }
+    .table-wrap { overflow:auto; }
+    table { width:100%; border-collapse:separate; border-spacing:0; }
+    th { text-align:left; padding:14px 16px; font-size:12px; font-weight:800; color:#6b7c74; text-transform:uppercase; letter-spacing:.06em; border-bottom:1px solid #e9efec; background:#fbfefd; white-space:nowrap; }
+    td { padding:16px; font-size:14px; border-bottom:1px solid #f0f5f3; vertical-align:middle; white-space:nowrap; }
+    tr:hover td { background:#fafdfb; }
+    .badge { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; font-size:11px; font-weight:700; }
+    .b-reported { background:#fef3c7; color:#92400e; }
+    .b-valid { background:#dbeafe; color:#1d4ed8; }
+    .b-claimed { background:#ede9fe; color:#6d28d9; }
+    .b-cleaned { background:#ffedd5; color:#c2410c; }
+    .b-verified { background:#dcfce7; color:#166534; }
+    .b-invalid { background:#fee2e2; color:#b91c1c; }
+    .b-pending { background:#fef3c7; color:#92400e; }
+    .b-active { background:#dcfce7; color:#166534; }
+    .b-blocked { background:#fee2e2; color:#b91c1c; }
+    .page { display:none; }
+    .page.active { display:block; }
+    .btn { display:inline-flex; align-items:center; gap:8px; padding:10px 16px; border-radius:12px; font-size:13px; font-weight:700; border:1px solid transparent; transition:all .15s; }
+    .btn-primary { background:#168a4d; color:#fff; box-shadow:0 6px 14px rgba(22,138,77,.18); }
+    .btn-primary:hover { background:#157041; }
+    .btn-outline { background:#fff; color:#52625b; border-color:#dbe7e1; }
+    .btn-outline:hover { background:#f8fbfa; }
+    .btn-danger { background:#fff; color:#dc2626; border-color:#fecaca; }
+    .btn-sm { padding:8px 12px; font-size:12px; border-radius:10px; }
+    .input { width:100%; padding:12px 14px; border-radius:12px; border:1px solid #dbe7e1; background:#fff; font-size:14px; outline:none; }
+    .input:focus { border-color:#86efb0; box-shadow:0 0 0 4px rgba(34,168,97,.10); }
+    .modal-backdrop { display:none; position:fixed; inset:0; background:rgba(20,35,27,.35); z-index:80; align-items:center; justify-content:center; padding:20px; }
+    .modal-backdrop.show { display:flex; }
+    .modal { width:min(640px,100%); background:#fff; border-radius:24px; padding:24px; max-height:90vh; overflow:auto; box-shadow:0 20px 60px rgba(20,35,27,.2); }
+    .toast { position:fixed; right:24px; bottom:24px; background:#14231b; color:#fff; padding:14px 18px; border-radius:14px; font-size:13px; font-weight:600; opacity:0; transform:translateY(12px); pointer-events:none; transition:all .2s ease; z-index:90; max-width:360px; }
+    .toast.show { opacity:1; transform:translateY(0); }
+    @media (max-width: 1023px) {
+      .sidebar { position:fixed; left:0; top:0; bottom:0; z-index:60; transform:translateX(-105%); transition:transform .2s ease; }
+      .sidebar.open { transform:translateX(0); }
+      .sidebar-overlay { display:none; position:fixed; inset:0; background:rgba(20,35,27,.28); z-index:50; }
+      .sidebar-overlay.open { display:block; }
+    }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+  <div id="sidebarOverlay" class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
+
+  <div class="min-h-screen flex">
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="sidebar w-[280px] bg-white border-r border-[#e6eeea] flex flex-col shrink-0">
+      <div class="px-6 py-6 flex items-center justify-between gap-4 border-b border-[#eef4f1]">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-brand-600 text-white flex items-center justify-center shadow-soft">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+          </div>
+          <div>
+            <p class="text-[11px] font-extrabold tracking-[.14em] text-brand-700 uppercase">Banten</p>
+            <h1 class="text-xl font-extrabold leading-tight text-ink">Beresin Aja</h1>
+          </div>
+        </div>
+        <button class="lg:hidden w-10 h-10 rounded-xl border border-[#e6eeea] flex items-center justify-center text-muted" onclick="toggleSidebar(false)" aria-label="Tutup menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <nav class="px-4 py-4 flex-1 overflow-y-auto">
+        <p class="menu-label">Menu Utama</p>
+        <button class="sidebar-link active" data-page="dashboard" onclick="showPage('dashboard')">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Dashboard</span>
+        </button>
+        <button class="sidebar-link" data-page="laporan" onclick="showPage('laporan')">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>
+          <span>Laporan</span>
+          <span class="ml-auto bg-amber-100 text-amber-800 text-[11px] font-extrabold px-2 py-0.5 rounded-full">8</span>
+        </button>
+        <button class="sidebar-link" data-page="pengguna" onclick="showPage('pengguna')">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Pengguna</span>
+        </button>
+        <button class="sidebar-link" data-page="petugas" onclick="showPage('petugas')">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V7l-8-4-8 4v5c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+          <span>Petugas</span>
+        </button>
+
+        <p class="menu-label">Operasional</p>
+        <button class="sidebar-link" data-page="voucher" onclick="showPage('voucher')">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"/><path d="M15 22v-4a3 3 0 0 0-6 0v4"/><path d="M2 12h20"/><path d="M12 2v10"/><path d="m4.5 7 3-5h9l3 5"/></svg>
+          <span>Voucher</span>
+        </button>
+        <button class="sidebar-link" data-page="konfigurasi" onclick="showPage('konfigurasi')">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 1-2.1-.27l-.13-.13a2 2 0 0 0-2.83 0l-.31.31a2 2 0 0 0 0 2.83l.13.13a2 2 0 0 1 .27 2.1l-.09.15a2 2 0 0 1-1.74 1H2a2 2 0 0 0-2 2v.44a2 2 0 0 0 2 2h.18a2 2 0 0 1 1.74 1l.09.15a2 2 0 0 1-.27 2.1l-.13.13a2 2 0 0 0 0 2.83l.31.31a2 2 0 0 0 2.83 0l.13-.13a2 2 0 0 1 2.1-.27l.15.09a2 2 0 0 1 1 1.74V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 1 2.1.27l.13.13a2 2 0 0 0 2.83 0l.31-.31a2 2 0 0 0 0-2.83l-.13-.13a2 2 0 0 1-.27-2.1l.09-.15a2 2 0 0 1 1.74-1H22a2 2 0 0 0 2-2v-.44a2 2 0 0 0-2-2h-.18a2 2 0 0 1-1.74-1l-.09-.15a2 2 0 0 1 .27-2.1l.13-.13a2 2 0 0 0 0-2.83l-.31-.31a2 2 0 0 0-2.83 0l-.13.13a2 2 0 0 1-2.1.27l-.15-.09a2 2 0 0 1-1-1.74V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>Konfigurasi</span>
+        </button>
+        <button class="sidebar-link" data-page="audit" onclick="showPage('audit')">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+          <span>Audit Log</span>
+        </button>
+      </nav>
+
+      <div class="p-4 border-t border-[#eef4f1]">
+        <div class="bg-surface border border-[#e6eeea] rounded-2xl p-4">
+          <p class="text-xs font-bold text-muted uppercase tracking-wide">Mode</p>
+          <p class="font-bold text-ink mt-1">Admin Panel</p>
+          <p class="text-xs text-muted mt-1 leading-relaxed">Kelola operasi Beresin Aja wilayah Banten.</p>
+          <button class="mt-3 w-full btn btn-outline btn-sm justify-center" onclick="showToast('Kembali ke landing (demo)')">Lihat Situs</button>
+        </div>
+      </div>
+    </aside>
+    <!-- MAIN -->
+    <div class="flex-1 min-w-0">
+      <!-- TOPBAR -->
+      <header class="sticky top-0 z-30 bg-[#f3f8f6]/90 backdrop-blur border-b border-[#e6eeea]">
+        <div class="px-5 lg:px-8 py-4 flex items-center justify-between gap-4">
+          <div class="flex items-center gap-4 min-w-0">
+            <button class="lg:hidden w-11 h-11 rounded-xl bg-white border border-[#e6eeea] flex items-center justify-center text-muted shrink-0" onclick="toggleSidebar(true)" aria-label="Buka menu">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg>
+            </button>
+            <div class="min-w-0">
+              <h2 id="pageTitle" class="text-2xl md:text-[32px] font-extrabold text-ink leading-tight">Dashboard</h2>
+              <p id="pageSubtitle" class="text-sm text-muted mt-1">Selamat datang kembali, Admin. Ini ringkasan operasional hari ini.</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="hidden md:flex items-center bg-white border border-[#e6eeea] rounded-2xl px-4 h-12 w-[280px] xl:w-[340px]">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7a8a82" stroke-width="2" class="shrink-0"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input id="globalSearch" class="w-full bg-transparent outline-none px-3 text-sm text-ink placeholder:text-[#8a9892]" placeholder="Cari laporan, user, voucher..." oninput="handleSearch(this.value)" />
+            </div>
+            <button class="relative w-11 h-11 rounded-2xl bg-white border border-[#e6eeea] flex items-center justify-center text-[#52625b]" onclick="showToast('Tidak ada notifikasi baru (demo)')" aria-label="Notifikasi">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 7 3 7H3s3 0 3-7"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+              <span class="absolute top-2.5 right-2.5 w-2 h-2 bg-rose-500 rounded-full ring-2 ring-white"></span>
+            </button>
+            <button class="hidden sm:flex items-center gap-3 bg-white border border-[#e6eeea] rounded-2xl pl-2 pr-4 py-1.5" onclick="showToast('Menu profil (demo)')">
+              <div class="w-9 h-9 rounded-xl bg-brand-100 text-brand-800 flex items-center justify-center font-extrabold text-sm">AD</div>
+              <div class="text-left">
+                <p class="text-sm font-bold text-ink leading-tight">Admin Utama</p>
+                <p class="text-[11px] text-muted">Superadmin</p>
+              </div>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7a8a82" stroke-width="2" class="ml-1"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main class="px-5 lg:px-8 py-6 lg:py-8">
+        <!-- PAGE: DASHBOARD -->
+        <section id="page-dashboard" class="page active">
+          <!-- Stats -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+            <div class="stat-card">
+              <div class="flex items-start justify-between gap-4">
+                <div>
+                  <p class="text-sm font-semibold text-muted">Total Laporan</p>
+                  <p class="text-4xl font-extrabold text-ink mt-3">1.284</p>
+                  <p class="text-sm mt-3"><span class="text-brand-700 font-bold">+12%</span> <span class="text-muted">dari bulan lalu</span></p>
+                </div>
+                <div class="w-14 h-14 rounded-2xl bg-brand-50 text-brand-700 flex items-center justify-center">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+                </div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="flex items-start justify-between gap-4">
+                <div>
+                  <p class="text-sm font-semibold text-muted">Menunggu Triage</p>
+                  <p class="text-4xl font-extrabold text-ink mt-3">38</p>
+                  <p class="text-sm mt-3"><span class="text-amber-600 font-bold">8 prioritas</span> <span class="text-muted">butuh tindakan</span></p>
+                </div>
+                <div class="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+                </div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="flex items-start justify-between gap-4">
+                <div>
+                  <p class="text-sm font-semibold text-muted">Selesai (Verified)</p>
+                  <p class="text-4xl font-extrabold text-ink mt-3">936</p>
+                  <p class="text-sm mt-3"><span class="text-brand-700 font-bold">72.9%</span> <span class="text-muted">tingkat penyelesaian</span></p>
+                </div>
+                <div class="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>
+                </div>
+              </div>
+            </div>
+            <div class="stat-card">
+              <div class="flex items-start justify-between gap-4">
+                <div>
+                  <p class="text-sm font-semibold text-muted">Pengguna Aktif</p>
+                  <p class="text-4xl font-extrabold text-ink mt-3">2.410</p>
+                  <p class="text-sm mt-3"><span class="text-brand-700 font-bold">+84</span> <span class="text-muted">minggu ini</span></p>
+                </div>
+                <div class="w-14 h-14 rounded-2xl bg-sky-50 text-sky-700 flex items-center justify-center">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dashboard main grid: kiri (map+tren+laporan terbaru), kanan (status+perhatian+dampak) -->
+          <div class="grid grid-cols-1 xl:grid-cols-3 gap-5 mt-5 items-start">
+            <!-- Kolom kiri -->
+            <div class="xl:col-span-2 space-y-5">
+              <!-- Wilayah Operasional -->
+              <div class="panel p-6">
+                <div class="flex items-start justify-between gap-4 mb-5">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <h3 class="text-xl font-extrabold text-ink">Wilayah Operasional</h3>
+                      <span class="badge b-active">MVP</span>
+                    </div>
+                    <p class="text-sm text-muted mt-1">Pantauan sebaran laporan di area pilot Provinsi Banten.</p>
+                  </div>
+                  <div class="hidden sm:flex items-center gap-2 text-xs font-semibold text-muted bg-surface border border-[#e6eeea] px-3 py-2 rounded-xl">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    Monitoring aktif
+                  </div>
+                </div>
+
+                <!-- Map lebih besar -->
+                <div class="rounded-2xl border border-[#e6eeea] overflow-hidden bg-[#eef6f2] min-h-[380px] lg:min-h-[460px] relative">
+                  <div style="position:absolute;inset:0;background:
+                    radial-gradient(circle at 20% 25%, #dff1e6 0 8%, transparent 9%),
+                    radial-gradient(circle at 75% 65%, #d7ece0 0 10%, transparent 11%),
+                    linear-gradient(90deg,#e4efea 1px,transparent 1px),
+                    linear-gradient(#e4efea 1px,transparent 1px),
+                    linear-gradient(180deg,#f1f8f5,#e7f1ec); background-size:auto,auto,36px 36px,36px 36px,auto;"></div>
+                  <!-- roads -->
+                  <div style="position:absolute;left:6%;top:28%;width:42%;height:14px;background:#fff;border:1px solid #dbe7e1;border-radius:999px;transform:rotate(-12deg);opacity:.95;"></div>
+                  <div style="position:absolute;left:38%;top:52%;width:40%;height:14px;background:#fff;border:1px solid #dbe7e1;border-radius:999px;transform:rotate(18deg);opacity:.95;"></div>
+                  <div style="position:absolute;left:56%;top:20%;width:18%;height:12px;background:#fff;border:1px solid #dbe7e1;border-radius:999px;transform:rotate(72deg);opacity:.95;"></div>
+                  <!-- area boundary -->
+                  <div style="position:absolute;left:16%;top:14%;width:62%;height:68%;background:rgba(22,138,77,.08);border:2px solid rgba(22,138,77,.35);border-radius:42% 58% 55% 45% / 45% 40% 60% 55%;"></div>
+                  <!-- points -->
+                  <div style="position:absolute;left:30%;top:42%;width:14px;height:14px;background:#f59e0b;border:3px solid #fff;border-radius:999px;box-shadow:0 6px 10px rgba(20,35,27,.15);"></div>
+                  <div style="position:absolute;left:43%;top:48%;width:14px;height:14px;background:#168a4d;border:3px solid #fff;border-radius:999px;box-shadow:0 0 0 8px rgba(22,138,77,.12);"></div>
+                  <div style="position:absolute;left:56%;top:36%;width:14px;height:14px;background:#f59e0b;border:3px solid #fff;border-radius:999px;box-shadow:0 6px 10px rgba(20,35,27,.15);"></div>
+                  <div style="position:absolute;left:36%;top:62%;width:14px;height:14px;background:#3b82f6;border:3px solid #fff;border-radius:999px;box-shadow:0 6px 10px rgba(20,35,27,.15);"></div>
+                  <div style="position:absolute;left:64%;top:58%;width:14px;height:14px;background:#f87171;border:3px solid #fff;border-radius:999px;box-shadow:0 6px 10px rgba(20,35,27,.15);"></div>
+                  <div style="position:absolute;left:50%;top:30%;width:14px;height:14px;background:#8b5cf6;border:3px solid #fff;border-radius:999px;box-shadow:0 6px 10px rgba(20,35,27,.15);"></div>
+                  <div style="position:absolute;left:24%;top:56%;width:10px;height:10px;background:#22a861;border:2px solid #fff;border-radius:999px;"></div>
+                  <div style="position:absolute;left:70%;top:44%;width:10px;height:10px;background:#22a861;border:2px solid #fff;border-radius:999px;"></div>
+                  <div style="position:absolute;left:60%;top:70%;width:10px;height:10px;background:#22a861;border:2px solid #fff;border-radius:999px;"></div>
+
+                  <div class="absolute left-4 top-4 bg-white/92 backdrop-blur px-3 py-2 rounded-xl border border-white shadow-card">
+                    <p class="text-[10px] font-bold text-muted uppercase tracking-wide">Peta sebaran</p>
+                    <p class="text-xs font-semibold text-ink mt-0.5">Laporan aktif & selesai</p>
+                  </div>
+                  <div class="absolute left-4 bottom-4 bg-white/92 backdrop-blur px-3 py-2 rounded-xl text-[11px] font-semibold text-[#52625b] border border-white shadow-card">Cakupan: Provinsi Banten</div>
+                  <div class="absolute right-4 bottom-4 bg-white/92 backdrop-blur px-3 py-2 rounded-xl border border-white shadow-card flex items-center gap-3 text-[11px] font-semibold text-[#52625b]">
+                    <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Baru</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-500"></span>Aktif</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Selesai</span>
+                  </div>
+                </div>
+
+                <!-- Stats dipindah ke bawah map -->
+                <div class="mt-5 grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <div class="bg-surface border border-[#e6eeea] rounded-2xl p-4">
+                    <p class="text-[11px] font-bold text-muted uppercase tracking-wide">Cakupan</p>
+                    <p class="text-sm font-extrabold text-ink mt-1">Provinsi Banten</p>
+                  </div>
+                  <div class="bg-surface border border-[#e6eeea] rounded-2xl p-4">
+                    <p class="text-[11px] font-bold text-muted uppercase tracking-wide">Titik aktif</p>
+                    <p class="text-sm font-extrabold text-ink mt-1">228 lokasi</p>
+                  </div>
+                  <div class="bg-surface border border-[#e6eeea] rounded-2xl p-4">
+                    <p class="text-[11px] font-bold text-muted uppercase tracking-wide">Laporan hari ini</p>
+                    <p class="text-sm font-extrabold text-ink mt-1">24 laporan</p>
+                  </div>
+                  <div class="bg-surface border border-[#e6eeea] rounded-2xl p-4">
+                    <p class="text-[11px] font-bold text-muted uppercase tracking-wide">Selesai hari ini</p>
+                    <p class="text-sm font-extrabold text-brand-700 mt-1">17 lokasi</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tren Laporan -->
+              <div class="panel p-6">
+                <div class="flex items-start justify-between gap-4 mb-6">
+                  <div>
+                    <h3 class="text-xl font-extrabold text-ink">Tren Laporan</h3>
+                    <p class="text-sm text-muted mt-1">Laporan masuk vs laporan selesai (verified clean)</p>
+                  </div>
+                  <select class="input !w-auto !py-2.5 !pr-8 text-sm font-semibold text-[#52625b]" onchange="showToast('Periode diubah (demo)')">
+                    <option>6 bulan terakhir</option>
+                    <option>30 hari terakhir</option>
+                    <option>7 hari terakhir</option>
+                  </select>
+                </div>
+                <div class="h-[320px]">
+                  <canvas id="trendChart"></canvas>
+                </div>
+              </div>
+
+              <!-- Laporan Terbaru -->
+              <div class="panel">
+                <div class="p-6 flex items-center justify-between gap-4 border-b border-[#eef4f1]">
+                  <div>
+                    <h3 class="text-xl font-extrabold text-ink">Laporan Terbaru</h3>
+                    <p class="text-sm text-muted mt-1">Pantau laporan masuk dan status verifikasinya</p>
+                  </div>
+                  <button class="btn btn-outline btn-sm" onclick="showPage('laporan')">Lihat semua</button>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>ID</th>
+                        <th>Laporan</th>
+                        <th>Pelapor</th>
+                        <th>Status</th>
+                        <th>AI</th>
+                        <th>Tanggal</th>
+                        <th>Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody id="dashboardReportRows">
+                      <!-- rendered by JS -->
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- Kolom kanan -->
+            <div class="space-y-5">
+              <!-- Komposisi Status -->
+              <div class="panel p-6">
+                <div class="flex items-start justify-between gap-4 mb-4">
+                  <div>
+                    <h3 class="text-xl font-extrabold text-ink">Komposisi Status</h3>
+                    <p class="text-sm text-muted mt-1">Distribusi status laporan saat ini</p>
+                  </div>
+                </div>
+                <div class="h-[220px] flex items-center justify-center">
+                  <canvas id="statusChart"></canvas>
+                </div>
+                <div class="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                  <div class="flex items-center justify-between"><span class="flex items-center gap-2 text-muted"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>Reported</span><span class="font-semibold">38</span></div>
+                  <div class="flex items-center justify-between"><span class="flex items-center gap-2 text-muted"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>Valid</span><span class="font-semibold">84</span></div>
+                  <div class="flex items-center justify-between"><span class="flex items-center gap-2 text-muted"><span class="w-2.5 h-2.5 rounded-full bg-violet-500"></span>Claimed</span><span class="font-semibold">62</span></div>
+                  <div class="flex items-center justify-between"><span class="flex items-center gap-2 text-muted"><span class="w-2.5 h-2.5 rounded-full bg-orange-400"></span>Cleaned</span><span class="font-semibold">44</span></div>
+                  <div class="flex items-center justify-between"><span class="flex items-center gap-2 text-muted"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Verified</span><span class="font-semibold">936</span></div>
+                  <div class="flex items-center justify-between"><span class="flex items-center gap-2 text-muted"><span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>Invalid</span><span class="font-semibold">120</span></div>
+                </div>
+                <div class="mt-5 p-4 bg-surface border border-[#e6eeea] rounded-2xl">
+                  <p class="text-sm font-bold text-ink">Ringkasan cepat</p>
+                  <p class="text-xs text-muted mt-1 leading-relaxed">Mayoritas laporan sudah verified clean. Fokus hari ini: percepat triage 38 laporan baru.</p>
+                </div>
+              </div>
+
+              <!-- Perlu Perhatian -->
+              <div class="panel p-6">
+                <h3 class="text-xl font-extrabold text-ink">Perlu Perhatian</h3>
+                <p class="text-sm text-muted mt-1">Item operasional yang butuh aksi admin/petugas</p>
+                <div class="mt-5 space-y-4">
+                  <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <p class="text-sm font-semibold text-ink">8 laporan melewati SLA triage</p>
+                      <p class="text-xs text-muted mt-1">Perlu eskalasi ke petugas.</p>
+                    </div>
+                    <button class="text-xs font-bold text-brand-700" onclick="showPage('laporan')">Tinjau</button>
+                  </div>
+                  <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V7l-8-4-8 4v5c0 6 8 10 8 10Z"/></svg>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <p class="text-sm font-semibold text-ink">5 laporan CLEANED menunggu verifikasi</p>
+                      <p class="text-xs text-muted mt-1">Dekat deadline verifikasi.</p>
+                    </div>
+                    <button class="text-xs font-bold text-brand-700" onclick="showPage('laporan')">Tinjau</button>
+                  </div>
+                  <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"/><path d="M2 12h20"/></svg>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <p class="text-sm font-semibold text-ink">Stok voucher GoFood rendah</p>
+                      <p class="text-xs text-muted mt-1">Sisa 12 kode tersedia.</p>
+                    </div>
+                    <button class="text-xs font-bold text-brand-700" onclick="showPage('voucher')">Kelola</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Dampak Bersama -->
+              <div class="panel p-6 bg-gradient-to-br from-brand-700 to-brand-600 text-white relative overflow-hidden">
+                <div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-white/10"></div>
+                <div class="absolute right-10 bottom-6 w-16 h-16 rounded-full bg-white/10"></div>
+                <div class="absolute left-1/2 -bottom-10 w-28 h-28 rounded-full bg-emerald-300/10"></div>
+                <div class="relative">
+                  <div class="w-12 h-12 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+                  </div>
+                  <p class="text-sm font-semibold text-brand-100 mt-4">Dampak Bersama</p>
+                  <h3 class="text-2xl font-extrabold mt-1 leading-tight">Banten lebih bersih, satu laporan setiap hari.</h3>
+                  <p class="text-sm text-brand-100 mt-2 leading-relaxed">Terus pantau laporan masuk agar warga mendapat respon cepat dan lingkungan tetap terjaga.</p>
+                  <div class="mt-5 flex items-center gap-3">
+                    <div class="bg-white/15 border border-white/20 rounded-xl px-3 py-2">
+                      <p class="text-[10px] uppercase tracking-wide text-brand-100 font-bold">Selesai</p>
+                      <p class="text-lg font-extrabold">936</p>
+                    </div>
+                    <div class="bg-white/15 border border-white/20 rounded-xl px-3 py-2">
+                      <p class="text-[10px] uppercase tracking-wide text-brand-100 font-bold">User aktif</p>
+                      <p class="text-lg font-extrabold">2.410</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+        <!-- PAGE: LAPORAN -->
+        <section id="page-laporan" class="page">
+          <div class="panel">
+            <div class="p-6 border-b border-[#eef4f1] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div>
+                <h3 class="text-xl font-extrabold text-ink">Manajemen Laporan</h3>
+                <p class="text-sm text-muted mt-1">Triage, pantau status, dan tindak laporan warga.</p>
+              </div>
+              <div class="flex flex-col sm:flex-row gap-3">
+                <div class="flex items-center bg-white border border-[#e6eeea] rounded-xl px-3 h-11 min-w-[240px]">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7a8a82" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                  <input id="reportSearch" class="w-full bg-transparent outline-none px-2 text-sm" placeholder="Cari ID / judul / pelapor..." oninput="renderReportsTable()" />
+                </div>
+                <select id="reportStatusFilter" class="input !h-11 !py-2 !w-auto text-sm font-semibold text-[#52625b]" onchange="renderReportsTable()">
+                  <option value="all">Semua status</option>
+                  <option value="REPORTED">REPORTED</option>
+                  <option value="VALID">VALID</option>
+                  <option value="CLAIMED">CLAIMED</option>
+                  <option value="CLEANED">CLEANED</option>
+                  <option value="VERIFIED_CLEAN">VERIFIED_CLEAN</option>
+                  <option value="INVALID">INVALID</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Laporan</th>
+                    <th>Lokasi</th>
+                    <th>Pelapor</th>
+                    <th>Status</th>
+                    <th>AI</th>
+                    <th>Waktu</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="reportsTableBody"></tbody>
+              </table>
+            </div>
+            <div class="p-5 flex items-center justify-between gap-4 text-sm text-muted border-t border-[#eef4f1]">
+              <span id="reportsCount">Menampilkan 0 laporan</span>
+              <div class="flex items-center gap-2">
+                <button class="btn btn-outline btn-sm" onclick="showToast('Halaman sebelumnya (demo)')">Sebelumnya</button>
+                <button class="btn btn-outline btn-sm" onclick="showToast('Halaman berikutnya (demo)')">Berikutnya</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE: PENGGUNA -->
+        <section id="page-pengguna" class="page">
+          <div class="panel">
+            <div class="p-6 border-b border-[#eef4f1] flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <h3 class="text-xl font-extrabold text-ink">Pengguna</h3>
+                <p class="text-sm text-muted mt-1">Kelola akun warga, reputasi, dan status blokir.</p>
+              </div>
+              <div class="flex gap-3">
+                <input id="userSearch" class="input !h-11 !py-2 min-w-[240px]" placeholder="Cari nama / email..." oninput="renderUsersTable()" />
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Pengguna</th>
+                    <th>Email</th>
+                    <th>Reputasi</th>
+                    <th>Laporan</th>
+                    <th>Poin</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="usersTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE: PETUGAS -->
+        <section id="page-petugas" class="page">
+          <div class="panel">
+            <div class="p-6 border-b border-[#eef4f1] flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <h3 class="text-xl font-extrabold text-ink">Manajemen Petugas</h3>
+                <p class="text-sm text-muted mt-1">CRUD akun petugas dan pantau beban kerja.</p>
+              </div>
+              <button class="btn btn-primary" onclick="openPetugasModal()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                Tambah Petugas
+              </button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Petugas</th>
+                    <th>Email</th>
+                    <th>Area</th>
+                    <th>Tugas Aktif</th>
+                    <th>Verifikasi</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="officersTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+        <!-- PAGE: VOUCHER -->
+        <section id="page-voucher" class="page">
+          <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+            <div class="panel xl:col-span-2">
+              <div class="p-6 border-b border-[#eef4f1] flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                  <h3 class="text-xl font-extrabold text-ink">Katalog & Stok Voucher</h3>
+                  <p class="text-sm text-muted mt-1">Kelola voucher, harga poin, dan stok kode.</p>
+                </div>
+                <button class="btn btn-primary" onclick="openVoucherModal()">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                  Tambah Voucher
+                </button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Voucher</th>
+                      <th>Jenis</th>
+                      <th>Harga Poin</th>
+                      <th>Stok</th>
+                      <th>Ditukar</th>
+                      <th>Status</th>
+                      <th>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="voucherTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="panel p-6">
+              <h3 class="text-xl font-extrabold text-ink">Tambah Stok Kode</h3>
+              <p class="text-sm text-muted mt-1">MVP: stok kode manual (di-upload admin).</p>
+              <div class="mt-5 space-y-4">
+                <div>
+                  <label class="text-xs font-semibold text-[#52625b]">Pilih voucher</label>
+                  <select class="input mt-1.5">
+                    <option>Voucher Makan Rp 10.000</option>
+                    <option>Voucher GoFood Rp 20.000</option>
+                    <option>Voucher Gojek Rp 15.000</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-xs font-semibold text-[#52625b]">Kode (satu per baris)</label>
+                  <textarea class="input mt-1.5 min-h-[180px]" placeholder="MAKAN-AB12&#10;MAKAN-CD34&#10;MAKAN-EF56"></textarea>
+                </div>
+                <button class="btn btn-primary w-full justify-center" onclick="showToast('Stok kode ditambahkan (demo)')">Simpan Stok Kode</button>
+                <p class="text-xs text-muted leading-relaxed">Sistem akan memastikan 1 kode hanya bisa ditukar 1 kali (atomic redeem).</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE: KONFIGURASI -->
+        <section id="page-konfigurasi" class="page">
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+            <div class="panel p-6">
+              <h3 class="text-xl font-extrabold text-ink">Poin & Reputasi</h3>
+              <p class="text-sm text-muted mt-1">Nilai default dapat diubah admin (tercatat audit log).</p>
+              <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div><label class="text-xs font-semibold text-[#52625b]">Poin pelapor</label><input class="input mt-1.5" type="number" value="10" /></div>
+                <div><label class="text-xs font-semibold text-[#52625b]">Poin verifikator</label><input class="input mt-1.5" type="number" value="5" /></div>
+                <div><label class="text-xs font-semibold text-[#52625b]">Pembersih (Ringan)</label><input class="input mt-1.5" type="number" value="20" /></div>
+                <div><label class="text-xs font-semibold text-[#52625b]">Pembersih (Sedang)</label><input class="input mt-1.5" type="number" value="35" /></div>
+                <div><label class="text-xs font-semibold text-[#52625b]">Pembersih (Berat)</label><input class="input mt-1.5" type="number" value="50" /></div>
+                <div><label class="text-xs font-semibold text-[#52625b]">Reputasi awal</label><input class="input mt-1.5" type="number" value="50" /></div>
+              </div>
+            </div>
+
+            <div class="panel p-6">
+              <h3 class="text-xl font-extrabold text-ink">Radius & Geofence</h3>
+              <p class="text-sm text-muted mt-1">Aturan lokasi untuk laporan, after-photo, dan verifikasi.</p>
+              <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div><label class="text-xs font-semibold text-[#52625b]">Radius validasi foto (m)</label><input class="input mt-1.5" type="number" value="100" /></div>
+                <div><label class="text-xs font-semibold text-[#52625b]">Radius check-in verifikator (m)</label><input class="input mt-1.5" type="number" value="500" /></div>
+                <div><label class="text-xs font-semibold text-[#52625b]">Geser pin maks. (m)</label><input class="input mt-1.5" type="number" value="100" /></div>
+                <div><label class="text-xs font-semibold text-[#52625b]">Wilayah operasi</label><input class="input mt-1.5" value="Provinsi Banten" /></div>
+              </div>
+            </div>
+
+            <div class="panel p-6">
+              <h3 class="text-xl font-extrabold text-ink">SLA & Timeout</h3>
+              <p class="text-sm text-muted mt-1">Batas waktu operasional agar laporan tidak menggantung.</p>
+              <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div><label class="text-xs font-semibold text-[#52625b]">SLA triage (jam)</label><input class="input mt-1.5" type="number" value="12" /></div>
+                <div><label class="text-xs font-semibold text-[#52625b]">Timeout claim (jam)</label><input class="input mt-1.5" type="number" value="24" /></div>
+                <div><label class="text-xs font-semibold text-[#52625b]">Deadline verifikasi (jam)</label><input class="input mt-1.5" type="number" value="24" /></div>
+                <div><label class="text-xs font-semibold text-[#52625b]">Expiry laporan (hari)</label><input class="input mt-1.5" type="number" value="14" /></div>
+              </div>
+            </div>
+
+            <div class="panel p-6">
+              <h3 class="text-xl font-extrabold text-ink">Anti-Fraud</h3>
+              <p class="text-sm text-muted mt-1">Kontrol minimum untuk mencegah penyalahgunaan.</p>
+              <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div><label class="text-xs font-semibold text-[#52625b]">Min. reputasi verifikator</label><input class="input mt-1.5" type="number" value="60" /></div>
+                <div><label class="text-xs font-semibold text-[#52625b]">Max foto per laporan</label><input class="input mt-1.5" type="number" value="5" /></div>
+                <div><label class="text-xs font-semibold text-[#52625b]">Max ukuran foto (MB)</label><input class="input mt-1.5" type="number" value="5" /></div>
+                <div><label class="text-xs font-semibold text-[#52625b]">Radius duplikat (m)</label><input class="input mt-1.5" type="number" value="30" /></div>
+              </div>
+              <div class="mt-5 flex items-center justify-end gap-3">
+                <button class="btn btn-outline" onclick="showToast('Perubahan dibatalkan (demo)')">Reset</button>
+                <button class="btn btn-primary" onclick="showToast('Konfigurasi disimpan (demo). Audit log dicatat.')">Simpan Konfigurasi</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE: AUDIT -->
+        <section id="page-audit" class="page">
+          <div class="panel">
+            <div class="p-6 border-b border-[#eef4f1]">
+              <h3 class="text-xl font-extrabold text-ink">Audit Log</h3>
+              <p class="text-sm text-muted mt-1">Jejak aksi penting admin/petugas (config, status, blokir, voucher).</p>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Waktu</th>
+                    <th>Aktor</th>
+                    <th>Aksi</th>
+                    <th>Entitas</th>
+                    <th>Detail</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>12 Apr 2026, 10:22</td><td>Admin Utama</td><td><span class="badge b-valid">UPDATE_STATUS</span></td><td>RPT-2026-0412</td><td class="!whitespace-normal">REPORTED → VALID (triage petugas)</td></tr>
+                  <tr><td>12 Apr 2026, 09:50</td><td>Admin Utama</td><td><span class="badge b-pending">UPDATE_CONFIG</span></td><td>app_config</td><td class="!whitespace-normal">Timeout claim diubah 12 jam → 24 jam</td></tr>
+                  <tr><td>11 Apr 2026, 16:10</td><td>Rina Petugas</td><td><span class="badge b-invalid">INVALID_REPORT</span></td><td>RPT-2026-0407</td><td class="!whitespace-normal">Laporan dinyatakan invalid (foto tidak relevan)</td></tr>
+                  <tr><td>11 Apr 2026, 14:03</td><td>Admin Utama</td><td><span class="badge b-active">ADD_VOUCHER_STOCK</span></td><td>voucher_codes</td><td class="!whitespace-normal">+20 kode untuk Voucher Makan Rp 10.000</td></tr>
+                  <tr><td>10 Apr 2026, 08:41</td><td>Admin Utama</td><td><span class="badge b-blocked">BLOCK_USER</span></td><td>USR-0192</td><td class="!whitespace-normal">User diblokir karena indikasi spam laporan</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+  <!-- MODAL -->
+  <div id="modal" class="modal-backdrop" onclick="if(event.target===this) closeModal()">
+    <div class="modal">
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <script>
+    // -------- Mock data --------
+    const reports = [
+      { id:'RPT-2026-0412', title:'Tumpukan plastik di pinggir jalan', location:'Jl. Ciceri, Serang', reporter:'Dina Nur', status:'VALID', ai:'Sedang (82%)', time:'12 Apr 2026, 09:10' },
+      { id:'RPT-2026-0411', title:'Sampah menumpuk di bantaran', location:'Pasar Rau, Serang', reporter:'Budi Santoso', status:'REPORTED', ai:'Berat (76%)', time:'12 Apr 2026, 08:35' },
+      { id:'RPT-2026-0409', title:'Puing & kardus bekas bongkaran', location:'Cipocok Jaya, Serang', reporter:'Sari P.', status:'CLEANED', ai:'Berat (88%)', time:'11 Apr 2026, 16:20' },
+      { id:'RPT-2026-0408', title:'Botol kaca di area taman', location:'Taman Sari, Serang', reporter:'Alya R.', status:'VERIFIED_CLEAN', ai:'Ringan (91%)', time:'10 Apr 2026, 07:55' },
+      { id:'RPT-2026-0407', title:'Sampah liar dekat selokan', location:'Cilegon', reporter:'Rudi H.', status:'INVALID', ai:'Ringan (64%)', time:'10 Apr 2026, 06:40' },
+      { id:'RPT-2026-0406', title:'Karung sampah di bahu jalan', location:'Kramatwatu, Serang', reporter:'Nina M.', status:'CLAIMED', ai:'Sedang (79%)', time:'9 Apr 2026, 15:10' },
+      { id:'RPT-2026-0405', title:'Sisa makanan di depan pasar', location:'Pandeglang', reporter:'Fajar A.', status:'REPORTED', ai:'Sedang (71%)', time:'9 Apr 2026, 09:02' },
+      { id:'RPT-2026-0404', title:'Puntung rokok & plastik di halte', location:'Kota Serang', reporter:'Dewi K.', status:'VALID', ai:'Ringan (85%)', time:'8 Apr 2026, 17:30' },
+    ];
+
+    const users = [
+      { name:'Dina Nur', email:'dina@example.com', rep:68, reports:12, points:340, status:'active' },
+      { name:'Budi Santoso', email:'budi@example.com', rep:52, reports:4, points:80, status:'active' },
+      { name:'Alya Ramadhani', email:'alya@example.com', rep:74, reports:9, points:1250, status:'active' },
+      { name:'Rudi Hartono', email:'rudi@example.com', rep:31, reports:7, points:20, status:'blocked' },
+      { name:'Sari Putri', email:'sari@example.com', rep:61, reports:6, points:210, status:'active' },
+    ];
+
+    const officers = [
+      { name:'Rina Petugas', email:'rina.petugas@beresinaja.id', area:'Serang Kota', active:6, verified:42, status:'active' },
+      { name:'Agus Lapangan', email:'agus.petugas@beresinaja.id', area:'Cilegon', active:4, verified:35, status:'active' },
+      { name:'Maya Verifikator', email:'maya.petugas@beresinaja.id', area:'Kab. Serang', active:2, verified:28, status:'active' },
+      { name:'Doni Petugas', email:'doni.petugas@beresinaja.id', area:'Pandeglang', active:0, verified:19, status:'inactive' },
+    ];
+
+    const vouchers = [
+      { name:'Voucher Makan Rp 10.000', kind:'Makanan', cost:500, stock:24, redeemed:61, status:'active' },
+      { name:'Voucher GoFood Rp 20.000', kind:'GoFood', cost:1000, stock:12, redeemed:18, status:'active' },
+      { name:'Voucher Gojek Rp 15.000', kind:'Gojek', cost:750, stock:8, redeemed:22, status:'active' },
+      { name:'Voucher Kopi Rp 8.000', kind:'Makanan', cost:400, stock:0, redeemed:40, status:'inactive' },
+    ];
+
+    // -------- Navigation --------
+    const pageMeta = {
+      dashboard: { title:'Dashboard', subtitle:'Selamat datang kembali, Admin. Ini ringkasan operasional hari ini.' },
+      laporan:   { title:'Laporan', subtitle:'Kelola laporan masuk, triage, dan progres pembersihan.' },
+      pengguna:  { title:'Pengguna', subtitle:'Pantau akun warga, reputasi, dan tindakan moderasi.' },
+      petugas:   { title:'Petugas', subtitle:'Kelola akun petugas dan sebaran tugas operasional.' },
+      voucher:   { title:'Voucher', subtitle:'Kelola katalog voucher, stok kode, dan penukaran.' },
+      konfigurasi:{ title:'Konfigurasi', subtitle:'Atur poin, radius, SLA, dan kontrol anti-fraud.' },
+      audit:     { title:'Audit Log', subtitle:'Lihat jejak perubahan penting untuk akuntabilitas.' },
+    };
+
+    function showPage(name) {
+      document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
+      document.querySelectorAll('.sidebar-link[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === name));
+      const meta = pageMeta[name] || pageMeta.dashboard;
+      document.getElementById('pageTitle').textContent = meta.title;
+      document.getElementById('pageSubtitle').textContent = meta.subtitle;
+      toggleSidebar(false);
+      window.scrollTo({top:0, behavior:'instant'});
+    }
+
+    function toggleSidebar(open) {
+      document.getElementById('sidebar').classList.toggle('open', open);
+      document.getElementById('sidebarOverlay').classList.toggle('open', open);
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    function handleSearch(value) {
+      const v = value.trim().toLowerCase();
+      if (!v) return;
+      // quick demo: jump to laporan and filter
+      showPage('laporan');
+      const input = document.getElementById('reportSearch');
+      input.value = value;
+      renderReportsTable();
+    }
+
+    // -------- Rendering --------
+    function statusBadge(status) {
+      const map = {
+        REPORTED: ['b-reported','REPORTED'],
+        VALID: ['b-valid','VALID'],
+        CLAIMED: ['b-claimed','CLAIMED'],
+        CLEANED: ['b-cleaned','CLEANED'],
+        VERIFIED_CLEAN: ['b-verified','VERIFIED'],
+        INVALID: ['b-invalid','INVALID'],
+      };
+      const s = map[status] || ['b-pending', status];
+      return `<span class="badge ${s[0]}"><span class="w-1.5 h-1.5 rounded-full bg-current"></span>${s[1]}</span>`;
+    }
+
+    function renderDashboardRows() {
+      const el = document.getElementById('dashboardReportRows');
+      el.innerHTML = reports.slice(0,5).map(r => `
+        <tr>
+          <td class="font-semibold text-ink">${r.id}</td>
+          <td>
+            <div class="font-semibold text-ink">${r.title}</div>
+            <div class="text-xs text-muted mt-1">${r.location}</div>
+          </td>
+          <td>${r.reporter}</td>
+          <td>${statusBadge(r.status)}</td>
+          <td class="text-[#52625b]">${r.ai}</td>
+          <td class="text-muted">${r.time}</td>
+          <td><button class="btn btn-outline btn-sm" onclick="openReportModal('${r.id}')">Detail</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function renderReportsTable() {
+      const q = (document.getElementById('reportSearch').value || '').toLowerCase().trim();
+      const f = document.getElementById('reportStatusFilter').value;
+      const filtered = reports.filter(r => {
+        const matchQ = !q || (r.id + ' ' + r.title + ' ' + r.reporter + ' ' + r.location).toLowerCase().includes(q);
+        const matchF = f === 'all' || r.status === f;
+        return matchQ && matchF;
+      });
+      document.getElementById('reportsTableBody').innerHTML = filtered.map(r => `
+        <tr>
+          <td class="font-semibold text-ink">${r.id}</td>
+          <td>
+            <div class="font-semibold text-ink">${r.title}</div>
+          </td>
+          <td class="text-muted">${r.location}</td>
+          <td>${r.reporter}</td>
+          <td>${statusBadge(r.status)}</td>
+          <td class="text-[#52625b]">${r.ai}</td>
+          <td class="text-muted">${r.time}</td>
+          <td>
+            <div class="flex items-center gap-2">
+              <button class="btn btn-outline btn-sm" onclick="openReportModal('${r.id}')">Detail</button>
+              ${r.status === 'REPORTED' ? `<button class="btn btn-primary btn-sm" onclick="quickValidate('${r.id}')">Validasi</button>` : ''}
+            </div>
+          </td>
+        </tr>
+      `).join('') || `<tr><td colspan="8" class="text-center text-muted py-10">Tidak ada laporan yang cocok.</td></tr>`;
+      document.getElementById('reportsCount').textContent = `Menampilkan ${filtered.length} laporan`;
+    }
+
+    function renderUsersTable() {
+      const q = (document.getElementById('userSearch').value || '').toLowerCase().trim();
+      const filtered = users.filter(u => !q || (u.name + ' ' + u.email).toLowerCase().includes(q));
+      document.getElementById('usersTableBody').innerHTML = filtered.map(u => `
+        <tr>
+          <td>
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-brand-100 text-brand-800 flex items-center justify-center font-extrabold text-xs">${u.name.split(' ').map(s=>s[0]).slice(0,2).join('')}</div>
+              <div class="font-semibold text-ink">${u.name}</div>
+            </div>
+          </td>
+          <td class="text-muted">${u.email}</td>
+          <td><span class="font-semibold ${u.rep >= 60 ? 'text-brand-700' : 'text-amber-700'}">${u.rep}</span> <span class="text-muted">/100</span></td>
+          <td>${u.reports}</td>
+          <td class="font-semibold text-ink">${u.points}</td>
+          <td>${u.status === 'active' ? '<span class="badge b-active">Aktif</span>' : '<span class="badge b-blocked">Diblokir</span>'}</td>
+          <td>
+            ${u.status === 'active'
+              ? `<button class="btn btn-danger btn-sm" onclick="toggleUser('${u.email}')">Blokir</button>`
+              : `<button class="btn btn-outline btn-sm" onclick="toggleUser('${u.email}')">Buka blokir</button>`}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderOfficersTable() {
+      document.getElementById('officersTableBody').innerHTML = officers.map(o => `
+        <tr>
+          <td>
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center font-extrabold text-xs">${o.name.split(' ').map(s=>s[0]).slice(0,2).join('')}</div>
+              <div class="font-semibold text-ink">${o.name}</div>
+            </div>
+          </td>
+          <td class="text-muted">${o.email}</td>
+          <td>${o.area}</td>
+          <td>${o.active}</td>
+          <td>${o.verified}</td>
+          <td>${o.status === 'active' ? '<span class="badge b-active">Aktif</span>' : '<span class="badge b-pending">Nonaktif</span>'}</td>
+          <td>
+            <div class="flex gap-2">
+              <button class="btn btn-outline btn-sm" onclick="showToast('Edit petugas (demo)')">Edit</button>
+              <button class="btn btn-danger btn-sm" onclick="showToast('Hapus/nonaktifkan petugas (demo)')">Hapus</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderVoucherTable() {
+      document.getElementById('voucherTableBody').innerHTML = vouchers.map(v => `
+        <tr>
+          <td class="font-semibold text-ink">${v.name}</td>
+          <td>${v.kind}</td>
+          <td>${v.cost}</td>
+          <td class="${v.stock <= 10 ? 'text-amber-700 font-semibold' : ''}">${v.stock}</td>
+          <td>${v.redeemed}</td>
+          <td>${v.status === 'active' ? '<span class="badge b-active">Aktif</span>' : '<span class="badge b-pending">Habis/Nonaktif</span>'}</td>
+          <td><button class="btn btn-outline btn-sm" onclick="showToast('Kelola voucher (demo)')">Kelola</button></td>
+        </tr>
+      `).join('');
+    }
+
+    // -------- Actions / modals --------
+    function openModal(html) {
+      document.getElementById('modalContent').innerHTML = html;
+      document.getElementById('modal').classList.add('show');
+    }
+    function closeModal() { document.getElementById('modal').classList.remove('show'); }
+
+    function openReportModal(id) {
+      const r = reports.find(x => x.id === id);
+      if (!r) return;
+      openModal(`
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <p class="text-xs font-bold text-muted uppercase tracking-wide">Detail Laporan</p>
+            <h3 class="text-2xl font-extrabold text-ink mt-1">${r.title}</h3>
+            <p class="text-sm text-muted mt-1">${r.id} · ${r.location}</p>
+          </div>
+          <button class="w-10 h-10 rounded-xl border border-[#e6eeea] flex items-center justify-center text-muted" onclick="closeModal()" aria-label="Tutup">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
+          <div class="rounded-2xl overflow-hidden border border-[#e6eeea] bg-[#eef6f2] min-h-[220px]">
+            <img src="https://images.unsplash.com/photo-1604187351574-c75ca79f5807?q=80&w=900&auto=format&fit=crop" alt="Foto laporan" class="w-full h-full object-cover min-h-[220px]" />
+          </div>
+          <div class="space-y-3">
+            <div class="bg-surface border border-[#e6eeea] rounded-2xl p-4">
+              <div class="flex items-center justify-between gap-3"><span class="text-sm text-muted">Status</span>${statusBadge(r.status)}</div>
+              <div class="flex items-center justify-between gap-3 mt-3"><span class="text-sm text-muted">Pelapor</span><span class="font-semibold text-ink">${r.reporter}</span></div>
+              <div class="flex items-center justify-between gap-3 mt-3"><span class="text-sm text-muted">Estimasi AI</span><span class="font-semibold text-ink">${r.ai}</span></div>
+              <div class="flex items-center justify-between gap-3 mt-3"><span class="text-sm text-muted">Waktu</span><span class="font-semibold text-ink text-right">${r.time}</span></div>
+            </div>
+            <div class="bg-amber-50 border border-amber-100 rounded-2xl p-4 text-sm text-amber-900">
+              <p class="font-bold">Aturan aksi</p>
+              <p class="mt-1 leading-relaxed">Hanya petugas yang boleh menandai INVALID. Perubahan status dicatat di audit log.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-5 flex flex-col sm:flex-row gap-3 justify-end">
+          <button class="btn btn-outline" onclick="closeModal()">Tutup</button>
+          ${r.status === 'REPORTED' ? `
+            <button class="btn btn-danger" onclick="setReportStatus('${r.id}','INVALID')">Tandai INVALID</button>
+            <button class="btn btn-primary" onclick="setReportStatus('${r.id}','VALID')">Tandai VALID</button>
+          ` : r.status === 'CLEANED' ? `
+            <button class="btn btn-primary" onclick="setReportStatus('${r.id}','VERIFIED_CLEAN')">Verifikasi Bersih</button>
+          ` : ''}
+        </div>
+      `);
+    }
+
+    function quickValidate(id) { setReportStatus(id, 'VALID'); }
+
+    function setReportStatus(id, status) {
+      const r = reports.find(x => x.id === id);
+      if (!r) return;
+      r.status = status;
+      closeModal();
+      renderDashboardRows();
+      renderReportsTable();
+      showToast(`Status ${id} diubah menjadi ${status} (demo).`);
+    }
+
+    function toggleUser(email) {
+      const u = users.find(x => x.email === email);
+      if (!u) return;
+      u.status = u.status === 'active' ? 'blocked' : 'active';
+      renderUsersTable();
+      showToast(u.status === 'blocked' ? 'User diblokir (demo).' : 'Blokir user dibuka (demo).');
+    }
+
+    function openPetugasModal() {
+      openModal(`
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <p class="text-xs font-bold text-muted uppercase tracking-wide">Petugas</p>
+            <h3 class="text-2xl font-extrabold text-ink mt-1">Tambah Petugas</h3>
+            <p class="text-sm text-muted mt-1">Buat akun petugas untuk triage dan verifikasi.</p>
+          </div>
+          <button class="w-10 h-10 rounded-xl border border-[#e6eeea] flex items-center justify-center text-muted" onclick="closeModal()" aria-label="Tutup">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div><label class="text-xs font-semibold text-[#52625b]">Nama</label><input id="pName" class="input mt-1.5" placeholder="Nama petugas" /></div>
+          <div><label class="text-xs font-semibold text-[#52625b]">Email</label><input id="pEmail" class="input mt-1.5" placeholder="nama@beresinaja.id" /></div>
+          <div><label class="text-xs font-semibold text-[#52625b]">Area</label><input id="pArea" class="input mt-1.5" placeholder="Contoh: Serang Kota" /></div>
+          <div><label class="text-xs font-semibold text-[#52625b]">Status</label>
+            <select id="pStatus" class="input mt-1.5"><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select>
+          </div>
+        </div>
+        <div class="mt-6 flex justify-end gap-3">
+          <button class="btn btn-outline" onclick="closeModal()">Batal</button>
+          <button class="btn btn-primary" onclick="saveOfficer()">Simpan Petugas</button>
+        </div>
+      `);
+    }
+
+    function saveOfficer() {
+      const name = document.getElementById('pName').value.trim();
+      const email = document.getElementById('pEmail').value.trim();
+      const area = document.getElementById('pArea').value.trim();
+      const status = document.getElementById('pStatus').value;
+      if (!name || !email) { showToast('Nama dan email wajib diisi.'); return; }
+      officers.unshift({ name, email, area: area || '-', active:0, verified:0, status });
+      closeModal();
+      renderOfficersTable();
+      showToast('Petugas ditambahkan (demo).');
+    }
+
+    function openVoucherModal() {
+      openModal(`
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <p class="text-xs font-bold text-muted uppercase tracking-wide">Voucher</p>
+            <h3 class="text-2xl font-extrabold text-ink mt-1">Tambah Voucher</h3>
+            <p class="text-sm text-muted mt-1">Buat katalog voucher baru untuk penukaran poin.</p>
+          </div>
+          <button class="w-10 h-10 rounded-xl border border-[#e6eeea] flex items-center justify-center text-muted" onclick="closeModal()" aria-label="Tutup">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="sm:col-span-2"><label class="text-xs font-semibold text-[#52625b]">Nama voucher</label><input id="vName" class="input mt-1.5" placeholder="Contoh: Voucher Makan Rp 10.000" /></div>
+          <div><label class="text-xs font-semibold text-[#52625b]">Jenis</label><input id="vKind" class="input mt-1.5" placeholder="Makanan / Gojek" /></div>
+          <div><label class="text-xs font-semibold text-[#52625b]">Harga poin</label><input id="vCost" class="input mt-1.5" type="number" value="500" /></div>
+        </div>
+        <div class="mt-6 flex justify-end gap-3">
+          <button class="btn btn-outline" onclick="closeModal()">Batal</button>
+          <button class="btn btn-primary" onclick="saveVoucher()">Simpan Voucher</button>
+        </div>
+      `);
+    }
+
+    function saveVoucher() {
+      const name = document.getElementById('vName').value.trim();
+      const kind = document.getElementById('vKind').value.trim() || 'Umum';
+      const cost = parseInt(document.getElementById('vCost').value || '0', 10);
+      if (!name || !cost) { showToast('Nama dan harga poin wajib diisi.'); return; }
+      vouchers.unshift({ name, kind, cost, stock:0, redeemed:0, status:'active' });
+      closeModal();
+      renderVoucherTable();
+      showToast('Voucher ditambahkan (demo).');
+    }
+
+    // -------- Charts --------
+    function initCharts() {
+      const trendCtx = document.getElementById('trendChart');
+      if (trendCtx && window.Chart) {
+        new Chart(trendCtx, {
+          type: 'line',
+          data: {
+            labels: ['Nov', 'Des', 'Jan', 'Feb', 'Mar', 'Apr'],
+            datasets: [
+              {
+                label: 'Laporan masuk',
+                data: [120, 160, 190, 240, 280, 294],
+                borderColor: '#168a4d',
+                backgroundColor: 'rgba(22,138,77,.10)',
+                tension: .4,
+                fill: true,
+                pointRadius: 3,
+                pointBackgroundColor: '#168a4d',
+                borderWidth: 3
+              },
+              {
+                label: 'Verified clean',
+                data: [70, 95, 130, 170, 210, 236],
+                borderColor: '#60a5fa',
+                backgroundColor: 'rgba(96,165,250,.08)',
+                tension: .4,
+                fill: true,
+                pointRadius: 3,
+                pointBackgroundColor: '#60a5fa',
+                borderWidth: 3
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, color: '#52625b', font: { family: 'Plus Jakarta Sans', weight: '600' } } }
+            },
+            scales: {
+              x: { grid: { display:false }, ticks: { color:'#7a8a82', font:{family:'Plus Jakarta Sans'} } },
+              y: { grid: { color:'#edf2ef' }, ticks: { color:'#7a8a82', font:{family:'Plus Jakarta Sans'} }, border: { display:false } }
+            }
+          }
+        });
+      }
+
+      const statusCtx = document.getElementById('statusChart');
+      if (statusCtx && window.Chart) {
+        new Chart(statusCtx, {
+          type: 'doughnut',
+          data: {
+            labels: ['Reported','Valid','Claimed','Cleaned','Verified','Invalid'],
+            datasets: [{
+              data: [38, 84, 62, 44, 936, 120],
+              backgroundColor: ['#fbbf24','#3b82f6','#8b5cf6','#fb923c','#22a861','#f87171'],
+              borderWidth: 0,
+              hoverOffset: 4
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '72%',
+            plugins: {
+              legend: { display:false }
+            }
+          }
+        });
+      }
+    }
+
+    // -------- Init --------
+    renderDashboardRows();
+    renderReportsTable();
+    renderUsersTable();
+    renderOfficersTable();
+    renderVoucherTable();
+    initCharts();
+  </script>
+</body>
+</html>
+
+
+
