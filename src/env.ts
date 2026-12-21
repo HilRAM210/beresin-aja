@@ -1,5 +1,7 @@
 import { defineEnvVars } from '@sveltejs/kit/env';
 
+const opt = (value: string | undefined) => value ?? '';
+
 export const variables = defineEnvVars({
 	DATABASE_URL: {
 		description: 'Connection string PostgreSQL (lokal atau Neon)'
@@ -52,20 +54,30 @@ export const variables = defineEnvVars({
 	// AI estimasi bracket (OpenAI-compatible vision) — optional di fase awal
 	AI_BASE_URL: {
 		description: 'Base URL endpoint OpenAI-compatible (mis. https://api.openai.com/v1)',
-		schema: (value: string | undefined) => value ?? ''
+		schema: opt
 	},
 	AI_API_KEY: {
 		description: 'API key untuk endpoint vision AI',
-		schema: (value: string | undefined) => value ?? ''
+		schema: opt
 	},
 	AI_MODEL: {
 		description: 'Nama model vision untuk estimasi bracket',
-		schema: (value: string | undefined) => value ?? ''
+		schema: opt
 	},
 
 	// Cron jobs (Fase 7) — proteksi endpoint /api/jobs/[job]
 	CRON_SECRET: {
 		description: 'Secret untuk memanggil endpoint cron manual (fallback)',
-		schema: (value: string | undefined) => value ?? ''
+		schema: opt
+	},
+
+	// Seed admin
+	ADMIN_EMAIL: {
+		description: 'Seed admin email (dipakai script seed)',
+		schema: opt
+	},
+	ADMIN_PASSWORD: {
+		description: 'Seed admin password (dipakai script seed)',
+		schema: opt
 	}
 });

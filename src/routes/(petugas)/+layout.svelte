@@ -10,7 +10,7 @@
 	} from '@lucide/svelte';
 	import type { LayoutProps } from './$types';
 
-	let { children }: LayoutProps = $props();
+	let { data, children }: LayoutProps = $props();
 
 	const nav = [
 		{ href: '/petugas', label: 'Dashboard', icon: LayoutDashboard },
@@ -22,6 +22,11 @@
 	];
 </script>
 
-<SidebarShell {nav}>
+<SidebarShell
+	{nav}
+	subtitle="Ringkasan operasional dan tugas lapangan."
+	userName={data.user.name}
+	userRole={data.user.role === 'admin' ? 'Admin' : 'Petugas'}
+>
 	{@render children()}
 </SidebarShell>
