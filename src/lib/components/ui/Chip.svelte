@@ -5,7 +5,7 @@
 		tone = 'neutral',
 		children
 	}: {
-		tone?: 'neutral' | 'brand' | 'amber' | 'sky' | 'rose';
+		tone?: 'neutral' | 'brand' | 'amber' | 'sky' | 'rose' | 'orange';
 		children?: Snippet;
 	} = $props();
 
@@ -14,7 +14,8 @@
 		brand: 'bg-brand-50 border-brand-200 text-brand-700',
 		amber: 'bg-amber-50 border-amber-200 text-amber-700',
 		sky: 'bg-sky-50 border-sky-200 text-sky-700',
-		rose: 'bg-rose-50 border-rose-200 text-rose-700'
+		rose: 'bg-rose-50 border-rose-200 text-rose-700',
+		orange: 'bg-orange-50 border-orange-200 text-orange-700'
 	};
 </script>
 
