@@ -9,6 +9,10 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+
+	const selected = $derived(
+		data.selectedId ? (data.staff.find((p) => p.id === data.selectedId) ?? null) : null
+	);
 </script>
 
 <svelte:head>
@@ -52,17 +56,8 @@
 		</form>
 	</SectionCard>
 
-	<SectionCard
-		title="Daftar Akun"
-		description="Akun petugas dan admin beserta beban kerjanya."
-		icon={Users}
-		tone="sky"
-		bodyClass="px-0 pt-2 pb-0"
-	>
-		{#snippet action()}
-			<Chip tone="neutral">{data.staff.length} akun</Chip>
-		{/snippet}
-		<TableShell bare>
+	<div class="grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_400px]">
+		<TableShell stickyFirst class="min-w-0">
 			<table>
 				<thead>
 					<tr>
@@ -76,7 +71,7 @@
 				</thead>
 				<tbody>
 					{#each data.staff as person (person.id)}
-						<tr>
+						<tr class={selected?.id === person.id ? 'bg-brand-50/40' : ''}>
 							<td>
 								<div class="font-semibold text-ink">{person.name} {person.id === data.me.id ? '(Anda)' : ''}</div>
 								<div class="text-xs text-muted">{person.email}</div>
@@ -84,39 +79,76 @@
 							<td>
 								<Chip tone={person.role === 'admin' ? 'violet' : 'sky'}>{person.role}</Chip>
 							</td>
-							<td>
-								<form method="POST" action="?/update" class="flex gap-2">
-									<input type="hidden" name="id" value={person.id} />
-									<input name="name" value={person.name} class="w-36 rounded-xl border border-line px-2 py-2 text-xs" required />
-									<input name="area" value={person.area ?? ''} placeholder="Area" class="w-32 rounded-xl border border-line px-2 py-2 text-xs" />
-									<button class="rounded-xl border border-line px-3 py-2 text-xs font-bold hover:bg-surface" type="submit">Simpan</button>
-								</form>
-							</td>
+							<td class="text-xs text-muted">{person.area ?? '-'}</td>
 							<td class="text-xs text-muted tabular-nums">
 								<div>Claim aktif: <span class="font-semibold text-ink">{person.activeClaims}</span></div>
 								<div>Verifikasi: <span class="font-semibold text-ink">{person.verificationCount}</span></div>
 							</td>
 							<td>
-								<span class="rounded-full px-2.5 py-1 text-[11px] font-bold {person.isBlocked ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-800'}">
+								<span class="rounded-full px-2.5 py-1 text-[11px] font-bold whitespace-nowrap {person.isBlocked ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-800'}">
 									{person.isBlocked ? 'Nonaktif' : 'Aktif'}
 								</span>
 							</td>
 							<td>
-								<form method="POST" action="?/toggleBlock" class="space-y-2">
-									<input type="hidden" name="id" value={person.id} />
-									<input name="reason" placeholder="Alasan (wajib)" class="w-44 rounded-xl border border-line px-2 py-2 text-xs" required />
-									<button
-										type="submit"
-										class="rounded-xl border px-3 py-2 text-xs font-bold {person.isBlocked ? 'border-emerald-200 text-emerald-700 hover:bg-emerald-50' : 'border-rose-200 text-rose-700 hover:bg-rose-50'}"
-									>
-										{person.isBlocked ? 'Aktifkan kembali' : 'Nonaktifkan'}
-									</button>
-								</form>
+								<Button href={`/admin/petugas?id=${person.id}`} variant="secondary" size="sm">Kelola</Button>
 							</td>
 						</tr>
 					{/each}
 				</tbody>
 			</table>
 		</TableShell>
-	</SectionCard>
+
+		{#if selected}
+			{@const person = selected}
+			<SectionCard
+				title={person.name}
+				description={person.email}
+				icon={Users}
+				tone="brand"
+				bodyClass="p-5 pt-3"
+				class="order-first min-w-0 2xl:order-none"
+			>
+				{#snippet action()}
+					<Button href="/admin/petugas" variant="secondary" size="sm">Tutup</Button>
+				{/snippet}
+
+				<div class="flex flex-wrap items-center gap-2">
+					<Chip tone={person.role === 'admin' ? 'violet' : 'sky'}>{person.role}</Chip>
+					<span class="rounded-full px-2.5 py-1 text-[11px] font-bold whitespace-nowrap {person.isBlocked ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-800'}">
+						{person.isBlocked ? 'Nonaktif' : 'Aktif'}
+					</span>
+					<Chip tone="neutral">Claim aktif: {person.activeClaims}</Chip>
+					<Chip tone="neutral">Verifikasi: {person.verificationCount}</Chip>
+				</div>
+
+				<form method="POST" action="?/update" class="mt-4 space-y-3">
+					<input type="hidden" name="id" value={person.id} />
+					<div class="text-sm font-bold text-ink">Ubah data akun</div>
+					<Field label="Nama"><input name="name" value={person.name} required /></Field>
+					<Field label="Area tugas (opsional)"><input name="area" value={person.area ?? ''} placeholder="Mis. Serang Kota" /></Field>
+					<Button type="submit" size="sm">Simpan perubahan</Button>
+				</form>
+
+				<form method="POST" action="?/toggleBlock" class="mt-4 space-y-3 rounded-2xl border border-line p-4">
+					<input type="hidden" name="id" value={person.id} />
+					<div class="text-sm font-bold text-ink">{person.isBlocked ? 'Aktifkan kembali akun' : 'Nonaktifkan akun'}</div>
+					<Field label="Alasan (wajib)"><input name="reason" required placeholder="Alasan audit" /></Field>
+					<Button type="submit" size="sm" variant={person.isBlocked ? 'secondary' : 'danger'}>
+						{person.isBlocked ? 'Aktifkan kembali' : 'Nonaktifkan'}
+					</Button>
+				</form>
+			</SectionCard>
+		{:else}
+			<SectionCard
+				title="Kelola Akun"
+				description="Pilih akun di tabel untuk mengubah data atau menonaktifkan."
+				icon={Users}
+				tone="sky"
+				bodyClass="p-5 pt-3"
+				class="hidden min-w-0 2xl:block"
+			>
+				<p class="py-4 text-sm text-muted">Klik <span class="font-semibold text-ink">Kelola</span> pada salah satu akun.</p>
+			</SectionCard>
+		{/if}
+	</div>
 </div>

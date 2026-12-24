@@ -81,7 +81,7 @@
 		tone="rose"
 		bodyClass="px-0 pt-2 pb-0"
 	>
-		<TableShell bare>
+		<TableShell bare stickyFirst>
 			<table>
 				<thead>
 					<tr>
@@ -105,7 +105,7 @@
 							<td class="text-xs text-muted">
 								{#if h.relatedReportId && (data.byRelated as any)[h.relatedReportId]}
 									{#each (data.byRelated as any)[h.relatedReportId].slice(0, 5) as r}
-										<a class="block hover:text-brand-700" href={`/admin/laporan?id=${r.id}`}>#{r.id} {r.title} ({r.status})</a>
+										<a class="line-clamp-2 block break-words hover:text-brand-700" href={`/admin/laporan?id=${r.id}`} title={r.title}>#{r.id} {r.title} ({r.status})</a>
 									{/each}
 								{:else}
 									<span>-</span>

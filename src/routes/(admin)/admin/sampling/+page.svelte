@@ -79,7 +79,7 @@
 		{#each data.queue as r (r.id)}
 			<SectionCard
 				title={`#${r.id} · ${r.title}`}
-				description={`${r.placeLabel ?? '-'} · Pembersih: ${r.cleanerName ?? '-'} (rep ${r.cleanerReputation ?? '-'}) · Bracket final: ${r.bracketFinal ?? '-'}`}
+				description={r.placeLabel ?? '-'}
 				icon={ClipboardCheck}
 				tone="violet"
 				bodyClass="p-5 pt-3"
@@ -88,7 +88,13 @@
 					<StatusBadge status={r.status} autoVerified />
 				{/snippet}
 
-				<div class="grid gap-4 lg:grid-cols-[1fr_320px]">
+				<div class="mb-4 flex flex-wrap items-center gap-2">
+					<Chip tone="neutral">Pembersih: {r.cleanerName ?? '-'}</Chip>
+					<Chip tone="amber">Reputasi {r.cleanerReputation ?? '-'}</Chip>
+					<Chip tone="sky">Bracket final: {r.bracketFinal ?? '-'}</Chip>
+				</div>
+
+				<div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
 					<div>
 						<div class="mb-2 text-sm font-bold text-ink">Foto bukti</div>
 						<div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -119,10 +125,7 @@
 
 					<form method="POST" action="?/decide" class="space-y-3 rounded-2xl border border-line p-4">
 						<input type="hidden" name="reportId" value={r.id} />
-						<div class="flex items-center justify-between gap-2">
-							<div class="text-sm font-bold text-ink">Keputusan sampling</div>
-							{#if r.bracketFinal}<Chip tone="neutral">Bracket: {r.bracketFinal}</Chip>{/if}
-						</div>
+						<div class="text-sm font-bold text-ink">Keputusan sampling</div>
 						<label class="block">
 							<span class="text-xs font-semibold text-[#52625b]">Hasil</span>
 							<select name="decision" class="mt-1.5 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm">

@@ -58,7 +58,7 @@
 	</div>
 
 	<SectionCard title="Katalog & Stok" description="Ringkasan stok kode per voucher." icon={Gift} tone="brand" bodyClass="px-0 pt-2 pb-0">
-		<TableShell bare>
+		<TableShell bare stickyFirst>
 			<table>
 				<thead>
 					<tr>

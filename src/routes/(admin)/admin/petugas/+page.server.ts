@@ -11,8 +11,9 @@ function clean(v: FormDataEntryValue | null) {
 	return String(v ?? '').trim();
 }
 
-export const load: PageServerLoad = async () => {
+export const load: PageServerLoad = async ({ url }) => {
 	const user = requireRole('admin');
+	const selectedId = Number(url.searchParams.get('id')) || null;
 
 	const rows = await db
 		.select({
@@ -44,6 +45,7 @@ export const load: PageServerLoad = async () => {
 
 	return {
 		me: user,
+		selectedId,
 		staff: rows.map((r) => ({
 			...r,
 			activeClaims: claimMap.get(r.id) ?? 0,

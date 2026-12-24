@@ -42,8 +42,8 @@
 		</form>
 	</FilterBar>
 
-	<div class="grid items-start gap-5 xl:grid-cols-[1.5fr_1fr]">
-		<TableShell>
+	<div class="grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_400px]">
+		<TableShell stickyFirst class="min-w-0">
 			<table>
 				<thead>
 					<tr>
@@ -77,7 +77,7 @@
 							<td>
 								<form method="POST" action="?/toggleBlock" class="space-y-2">
 									<input type="hidden" name="id" value={u.id} />
-									<input name="reason" placeholder="Alasan (wajib)" class="w-40 rounded-xl border border-line px-2 py-2 text-xs" required />
+									<input name="reason" placeholder="Alasan (wajib)" class="w-28 rounded-xl border border-line px-2 py-2 text-xs" required />
 									<button type="submit" class="rounded-xl border px-3 py-2 text-xs font-bold {u.isBlocked ? 'border-emerald-200 text-emerald-700 hover:bg-emerald-50' : 'border-rose-200 text-rose-700 hover:bg-rose-50'}">
 										{u.isBlocked ? 'Buka blokir' : 'Blokir'}
 									</button>
@@ -91,7 +91,14 @@
 			</table>
 		</TableShell>
 
-		<SectionCard title="Detail Pengguna" description="Profil, reputasi, dan riwayat pengguna terpilih." icon={Users} tone="sky" bodyClass="p-5 pt-3">
+		<SectionCard
+			title="Detail Pengguna"
+			description="Profil, reputasi, dan riwayat pengguna terpilih."
+			icon={Users}
+			tone="sky"
+			bodyClass="p-5 pt-3"
+			class={data.detail ? 'order-first min-w-0 2xl:order-none' : 'hidden min-w-0 2xl:block'}
+		>
 			{#if data.detail}
 				<div class="space-y-4">
 					<div class="rounded-2xl bg-surface p-4">

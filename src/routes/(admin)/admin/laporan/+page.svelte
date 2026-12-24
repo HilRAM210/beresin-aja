@@ -60,8 +60,8 @@
 		</form>
 	</FilterBar>
 
-	<div class="grid items-start gap-5 xl:grid-cols-[1.45fr_1fr]">
-		<TableShell>
+	<div class="grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_400px]">
+		<TableShell stickyFirst class="min-w-0">
 			<table>
 				<thead>
 					<tr>
@@ -96,7 +96,14 @@
 			</table>
 		</TableShell>
 
-		<SectionCard title="Detail & Tindakan Admin" description="Audit dan koreksi operasional laporan terpilih." icon={FileText} tone="brand" bodyClass="p-5 pt-3">
+		<SectionCard
+			title="Detail & Tindakan Admin"
+			description="Audit dan koreksi operasional laporan terpilih."
+			icon={FileText}
+			tone="brand"
+			bodyClass="p-5 pt-3"
+			class={data.detail ? 'order-first min-w-0 2xl:order-none' : 'hidden min-w-0 2xl:block'}
+		>
 			{#if data.detail}
 				{@const r = data.detail.report}
 				<div class="space-y-4">

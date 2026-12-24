@@ -73,7 +73,7 @@
 		</form>
 	</FilterBar>
 
-	<TableShell>
+	<TableShell stickyFirst>
 		<table>
 			<thead>
 				<tr>
@@ -105,8 +105,8 @@
 							</button>
 							{#if openId === row.id}
 								<div class="mt-2 grid gap-2 md:grid-cols-2">
-									<pre class="max-h-56 overflow-auto rounded-xl bg-slate-950 p-3 text-[11px] text-slate-100">{fmt(row.before)}</pre>
-									<pre class="max-h-56 overflow-auto rounded-xl bg-slate-950 p-3 text-[11px] text-slate-100">{fmt(row.after)}</pre>
+									<pre class="max-h-56 max-w-full overflow-auto rounded-xl bg-slate-950 p-3 text-[11px] break-words whitespace-pre-wrap text-slate-100">{fmt(row.before)}</pre>
+									<pre class="max-h-56 max-w-full overflow-auto rounded-xl bg-slate-950 p-3 text-[11px] break-words whitespace-pre-wrap text-slate-100">{fmt(row.after)}</pre>
 								</div>
 							{/if}
 						</td>
