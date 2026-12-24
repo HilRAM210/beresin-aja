@@ -40,7 +40,7 @@
 		subtitle="Jejak aksi sensitif yang kamu lakukan (triage, claim, verifikasi)."
 	/>
 
-	<TableShell>
+	<TableShell stickyFirst>
 		<table>
 			<thead>
 				<tr>
@@ -63,7 +63,7 @@
 							{#if row.before || row.after}
 								<details>
 									<summary class="cursor-pointer font-semibold text-brand-700">Lihat before/after</summary>
-									<pre class="mt-2 max-w-[420px] overflow-x-auto rounded-xl bg-surface p-2 text-[11px] text-[#52625b]">before: {fmtJson(row.before)}
+									<pre class="mt-2 max-w-full overflow-x-auto rounded-xl bg-surface p-2 text-[11px] break-words whitespace-pre-wrap text-[#52625b]">before: {fmtJson(row.before)}
 after: {fmtJson(row.after)}</pre>
 								</details>
 							{:else}

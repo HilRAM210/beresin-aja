@@ -54,8 +54,8 @@
 		</div>
 	{/if}
 
-	<div class="grid items-start gap-5 xl:grid-cols-[1.45fr_1fr]">
-		<div class="space-y-5">
+	<div class="grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_340px]">
+		<div class="min-w-0 space-y-5">
 			<SectionCard
 				title="Klaim Aktif"
 				description="Claim kedaluwarsa otomatis mengembalikan laporan ke daftar VALID."
@@ -63,7 +63,7 @@
 				tone="brand"
 				bodyClass="px-0 pt-2 pb-0"
 			>
-				<TableShell bare>
+				<TableShell bare stickyFirst>
 					<table>
 						<thead>
 							<tr>
@@ -100,19 +100,14 @@
 									</td>
 									<td>
 										{#if t.status === 'claimed'}
-											<div class="space-y-1.5">
-												<button
-													type="button"
-													disabled
-													title="Menunggu modul kamera/upload (Fase 4)"
-													class="inline-flex cursor-not-allowed items-center rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold whitespace-nowrap text-muted opacity-70"
-												>
-													Unggah before/after
-												</button>
-												<p class="max-w-[180px] text-[10px] leading-snug text-muted">
-													Kamera in-app + validasi radius menyusul di Fase 4.
-												</p>
-											</div>
+											<button
+												type="button"
+												disabled
+												title="Menunggu modul kamera/upload (Fase 4) — kamera in-app + validasi radius"
+												class="inline-flex cursor-not-allowed items-center rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold whitespace-nowrap text-muted opacity-70"
+											>
+												Unggah before/after
+											</button>
 										{:else}
 											<a
 												href={`/petugas/verifikasi?id=${t.id}`}
@@ -142,7 +137,7 @@
 				tone="sky"
 				bodyClass="px-0 pt-2 pb-0"
 			>
-				<TableShell bare>
+				<TableShell bare stickyFirst>
 					<table>
 						<thead>
 							<tr>
@@ -205,7 +200,7 @@
 			tone="amber"
 			bodyClass="p-5 pt-3"
 		>
-			<div class="space-y-4 text-sm">
+			<div class="space-y-4 text-[13px] leading-relaxed">
 				<div class="flex gap-3">
 					<div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 font-bold text-brand-700">1</div>
 					<p class="text-[#52625b]"><span class="font-semibold text-ink">Triage</span>: tandai VALID agar bisa diklaim, atau INVALID jika laporan palsu/tidak relevan (hanya petugas yang boleh).</p>

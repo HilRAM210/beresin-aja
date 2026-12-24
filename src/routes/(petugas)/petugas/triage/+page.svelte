@@ -89,14 +89,12 @@
 		</form>
 	</FilterBar>
 
-	<div class="grid items-start gap-5 xl:grid-cols-[1.35fr_1fr]">
-		<TableShell>
+	<div class="grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_400px]">
+		<TableShell class="hidden min-w-0 md:block">
 			<table>
 				<thead>
 					<tr>
 						<th>Laporan</th>
-						<th>Lokasi</th>
-						<th>Pelapor</th>
 						<th>AI</th>
 						<th>SLA</th>
 						<th>Aksi</th>
@@ -113,15 +111,16 @@
 										<div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface text-[10px] text-muted">-</div>
 									{/if}
 									<div class="min-w-0">
-										<a class="font-semibold text-ink hover:text-brand-700" href={`/petugas/triage?id=${r.id}`}>
+										<a class="line-clamp-2 font-semibold break-words text-ink hover:text-brand-700" href={`/petugas/triage?id=${r.id}`} title={r.title}>
 											#{r.id} · {r.title}
 										</a>
+										<div class="mt-0.5 truncate text-[11px] text-muted">
+											{r.reporterName} · {r.placeLabel ?? '-'}
+										</div>
 										<div class="text-[11px] text-muted tabular-nums">{fmtTime(r.createdAt)}</div>
 									</div>
 								</div>
 							</td>
-							<td class="text-xs text-muted">{r.placeLabel ?? '-'}</td>
-							<td class="text-xs">{r.reporterName}</td>
 							<td class="text-xs">
 								{#if r.needsManualBracket}
 									<Chip tone="amber">Butuh bracket manual</Chip>
@@ -147,7 +146,7 @@
 						</tr>
 					{:else}
 						<tr>
-							<td colspan="6" class="p-4">
+							<td colspan="4" class="p-4">
 								<EmptyState title="Tidak ada laporan menunggu triage" description="Coba ubah filter pencarian." />
 							</td>
 						</tr>
@@ -156,12 +155,54 @@
 			</table>
 		</TableShell>
 
+		<!-- Mobile: card list (tanpa scroll horizontal) -->
+		<div class="space-y-3 md:hidden">
+			{#each data.rows as r (r.id)}
+				<div class="rounded-2xl border bg-white p-4 shadow-card {data.detail?.report.id === r.id ? 'border-brand-300 ring-1 ring-brand-200' : 'border-line'}">
+					<div class="flex items-start gap-3">
+						{#if r.thumbUrl}
+							<img src={r.thumbUrl} alt="Foto laporan" class="h-14 w-14 shrink-0 rounded-xl border border-line object-cover" />
+						{:else}
+							<div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-surface text-[10px] text-muted">-</div>
+						{/if}
+						<div class="min-w-0 flex-1">
+							<a class="line-clamp-2 font-semibold break-words text-ink hover:text-brand-700" href={`/petugas/triage?id=${r.id}`} title={r.title}>
+								#{r.id} · {r.title}
+							</a>
+							<p class="mt-0.5 truncate text-xs text-muted">{r.reporterName} · {r.placeLabel ?? '-'}</p>
+							<p class="text-[11px] text-muted tabular-nums">{fmtTime(r.createdAt)}</p>
+						</div>
+					</div>
+					<div class="mt-3 flex flex-wrap items-center gap-2 text-xs">
+						{#if r.needsManualBracket}
+							<Chip tone="amber">Butuh bracket manual</Chip>
+						{:else if r.bracketAi}
+							<Chip tone="neutral">{bracketLabel[r.bracketAi]}{r.confidence != null ? ` · ${Math.round(r.confidence * 100)}%` : ''}</Chip>
+						{:else}
+							<span class="text-muted">AI: -</span>
+						{/if}
+						{#if r.slaOverdue}
+							<Chip tone="rose">Lewat SLA</Chip>
+						{:else}
+							<Chip tone="brand">{fmtRemaining(r.remainingMs)}</Chip>
+						{/if}
+					</div>
+					<div class="mt-3 flex justify-end">
+						<Button href={`/petugas/triage?id=${r.id}`} variant="secondary" size="sm">Periksa</Button>
+					</div>
+				</div>
+			{:else}
+				<EmptyState title="Tidak ada laporan menunggu triage" description="Coba ubah filter pencarian." />
+			{/each}
+		</div>
+
 		<SectionCard
 			title="Detail Laporan"
 			description="Periksa bukti dan ambil keputusan triage."
 			icon={FileText}
 			tone="brand"
 			bodyClass="p-5 pt-3"
+			class={data.detail ? 'order-first min-w-0 2xl:order-none' : 'hidden min-w-0 2xl:block'}
 		>
 			{#snippet action()}
 				{#if data.detail}
@@ -172,7 +213,7 @@
 			{#if data.detail}
 				{@const detail = data.detail}
 				{@const report = detail.report}
-				<h2 class="text-lg leading-tight font-extrabold break-words text-ink">#{report.id} · {report.title}</h2>
+				<h2 class="line-clamp-2 text-base leading-snug font-extrabold break-words text-ink" title={report.title}>#{report.id} · {report.title}</h2>
 				<p class="mt-1 text-xs text-muted">
 					{detail.reporterName} · {report.placeLabel ?? '-'}
 				</p>

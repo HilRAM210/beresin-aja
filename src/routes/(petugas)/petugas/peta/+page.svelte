@@ -71,13 +71,14 @@
 		</div>
 	{/if}
 
-	<div class="grid items-start gap-5 xl:grid-cols-[1.5fr_1fr]">
+	<div class="grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_400px]">
 		<SectionCard
 			title="Peta Laporan"
 			description="Pin berwarna mengikuti status laporan."
 			icon={MapPin}
 			tone="brand"
 			bodyClass="p-4"
+			class="min-w-0"
 		>
 			{#if pins.length === 0}
 				<EmptyState title="Belum ada laporan aktif" description="Laporan baru akan muncul sebagai pin di peta." />
@@ -93,7 +94,7 @@
 			</div>
 		</SectionCard>
 
-		<div>
+		<div class={data.detail ? 'order-first min-w-0 2xl:order-none' : 'hidden min-w-0 2xl:block'}>
 			{#if data.detail}
 				{@const report = data.detail.report}
 				<SectionCard

@@ -61,8 +61,8 @@
 		</div>
 	{/if}
 
-	<div class="grid items-start gap-5 xl:grid-cols-[1.35fr_1fr]">
-		<div class="space-y-4">
+	<div class="grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_420px]">
+		<div class="min-w-0 space-y-4">
 			{#if data.queue.length === 0}
 				<EmptyState
 					title="Tidak ada laporan menunggu verifikasi"
@@ -70,7 +70,7 @@
 				/>
 			{/if}
 
-			<div class="grid gap-4 lg:grid-cols-2">
+			<div class="grid gap-4 md:grid-cols-2">
 				{#each data.queue as item (item.id)}
 					<Card class="overflow-hidden {data.detail?.report.id === item.id ? 'ring-2 ring-brand-400' : ''}">
 						<div class="grid grid-cols-2 gap-px bg-line">
@@ -93,7 +93,7 @@
 						</div>
 						<div class="space-y-2 p-4">
 							<div class="flex flex-wrap items-start justify-between gap-1.5">
-								<a class="min-w-0 flex-1 font-semibold break-words text-ink hover:text-brand-700" href={`/petugas/verifikasi?id=${item.id}`}>
+								<a class="line-clamp-2 min-w-0 flex-1 font-semibold break-words text-ink hover:text-brand-700" href={`/petugas/verifikasi?id=${item.id}`} title={item.title}>
 									#{item.id} · {item.title}
 								</a>
 								<StatusBadge status={item.status} />
@@ -127,7 +127,7 @@
 			</div>
 		</div>
 
-		<div>
+		<div class={data.detail ? 'order-first min-w-0 2xl:order-none' : 'hidden min-w-0 2xl:block'}>
 			{#if data.detail}
 				{@const detail = data.detail}
 				{@const report = detail.report}
