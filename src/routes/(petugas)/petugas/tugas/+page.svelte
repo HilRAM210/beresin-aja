@@ -1,9 +1,12 @@
 <script lang="ts">
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
-	import Card from '#lib/components/ui/Card.svelte';
 	import Chip from '#lib/components/ui/Chip.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
+	import SectionCard from '#lib/components/ui/SectionCard.svelte';
+	import TableShell from '#lib/components/ui/TableShell.svelte';
 	import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+	import { BookOpen, ClipboardList, Inbox } from '@lucide/svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -35,10 +38,11 @@
 </svelte:head>
 
 <div class="space-y-5">
-	<div>
-		<h1 class="text-2xl font-extrabold text-ink">Tugas Saya</h1>
-		<p class="mt-1 text-sm text-muted">Laporan yang kamu klaim sebagai pembersih/petugas lapangan.</p>
-	</div>
+	<PageHeader
+		eyebrow="Petugas"
+		title="Tugas Saya"
+		subtitle="Laporan yang kamu klaim sebagai pembersih/petugas lapangan."
+	/>
 
 	{#if form?.message}
 		<div
@@ -50,49 +54,51 @@
 		</div>
 	{/if}
 
-	<div class="grid gap-5 xl:grid-cols-[1.45fr_1fr]">
+	<div class="grid items-start gap-5 xl:grid-cols-[1.45fr_1fr]">
 		<div class="space-y-5">
-			<Card class="overflow-hidden">
-				<div class="border-b border-line px-5 py-4">
-					<h2 class="text-lg font-extrabold text-ink">Klaim Aktif</h2>
-					<p class="mt-0.5 text-xs text-muted">Claim kedaluwarsa otomatis mengembalikan laporan ke daftar VALID.</p>
-				</div>
-				<div class="overflow-x-auto">
-					<table class="min-w-full text-sm">
-						<thead class="bg-surface text-left text-xs font-bold tracking-wide text-muted uppercase">
+			<SectionCard
+				title="Klaim Aktif"
+				description="Claim kedaluwarsa otomatis mengembalikan laporan ke daftar VALID."
+				icon={ClipboardList}
+				tone="brand"
+				bodyClass="px-0 pt-2 pb-0"
+			>
+				<TableShell bare>
+					<table>
+						<thead>
 							<tr>
-								<th class="px-5 py-3">Laporan</th>
-								<th class="px-5 py-3">Status</th>
-								<th class="px-5 py-3">Deadline</th>
-								<th class="px-5 py-3">Aksi</th>
+								<th>Laporan</th>
+								<th>Status</th>
+								<th>Deadline</th>
+								<th>Aksi</th>
 							</tr>
 						</thead>
 						<tbody>
 							{#each data.tasks as t (t.id)}
-								<tr class="border-t border-line align-top">
-									<td class="px-5 py-3">
+								<tr>
+									<td>
 										<a class="font-semibold text-ink hover:text-brand-700" href={`/petugas/peta?id=${t.id}`}>
 											#{t.id} · {t.title}
 										</a>
 										<div class="text-xs text-muted">{t.placeLabel ?? '-'}</div>
 									</td>
-									<td class="px-5 py-3"><StatusBadge status={t.status} /></td>
-									<td class="px-5 py-3 text-xs">
+									<td><StatusBadge status={t.status} /></td>
+									<td class="text-xs">
 										{#if t.status === 'claimed'}
 											{#if t.claimedExpiresAt}
-												<span class="font-semibold {t.claimRemainingMs != null && t.claimRemainingMs < 0 ? 'text-rose-600' : 'text-ink'}">
+												<span class="font-semibold tabular-nums {t.claimRemainingMs != null && t.claimRemainingMs < 0 ? 'text-rose-600' : 'text-ink'}">
 													{fmtRemaining(t.claimRemainingMs)}
 												</span>
-												<div class="text-muted">s.d. {fmtTime(t.claimedExpiresAt)}</div>
+												<div class="text-muted tabular-nums">s.d. {fmtTime(t.claimedExpiresAt)}</div>
 											{/if}
 										{:else}
-											<span class="font-semibold {t.verificationRemainingMs != null && t.verificationRemainingMs < 0 ? 'text-rose-600' : 'text-ink'}">
+											<span class="font-semibold tabular-nums {t.verificationRemainingMs != null && t.verificationRemainingMs < 0 ? 'text-rose-600' : 'text-ink'}">
 												{fmtRemaining(t.verificationRemainingMs)}
 											</span>
-											<div class="text-muted">s.d. {fmtTime(t.verificationDueAt)}</div>
+											<div class="text-muted tabular-nums">s.d. {fmtTime(t.verificationDueAt)}</div>
 										{/if}
 									</td>
-									<td class="px-5 py-3">
+									<td>
 										{#if t.status === 'claimed'}
 											<div class="space-y-1.5">
 												<button
@@ -110,7 +116,7 @@
 										{:else}
 											<a
 												href={`/petugas/verifikasi?id=${t.id}`}
-												class="inline-flex items-center rounded-xl bg-brand-600 px-3 py-2 text-xs font-bold text-white hover:bg-brand-700"
+												class="inline-flex items-center rounded-xl bg-brand-600 px-3 py-2 text-xs font-bold whitespace-nowrap text-white hover:bg-brand-700"
 											>
 												Verifikasi / self-verify
 											</a>
@@ -126,42 +132,44 @@
 							{/each}
 						</tbody>
 					</table>
-				</div>
-			</Card>
+				</TableShell>
+			</SectionCard>
 
-			<Card class="overflow-hidden">
-				<div class="border-b border-line px-5 py-4">
-					<h2 class="text-lg font-extrabold text-ink">Laporan Siap Diambil</h2>
-					<p class="mt-0.5 text-xs text-muted">Status VALID, bukan laporanmu sendiri, bukan duplikat non-utama.</p>
-				</div>
-				<div class="overflow-x-auto">
-					<table class="min-w-full text-sm">
-						<thead class="bg-surface text-left text-xs font-bold tracking-wide text-muted uppercase">
+			<SectionCard
+				title="Laporan Siap Diambil"
+				description="Status VALID, bukan laporanmu sendiri, bukan duplikat non-utama."
+				icon={Inbox}
+				tone="sky"
+				bodyClass="px-0 pt-2 pb-0"
+			>
+				<TableShell bare>
+					<table>
+						<thead>
 							<tr>
-								<th class="px-5 py-3">Laporan</th>
-								<th class="px-5 py-3">Lokasi</th>
-								<th class="px-5 py-3">Estimasi</th>
-								<th class="px-5 py-3">Aksi</th>
+								<th>Laporan</th>
+								<th>Lokasi</th>
+								<th>Estimasi</th>
+								<th>Aksi</th>
 							</tr>
 						</thead>
 						<tbody>
 							{#each data.available as r (r.id)}
-								<tr class="border-t border-line align-top">
-									<td class="px-5 py-3">
+								<tr>
+									<td>
 										<div class="flex items-center gap-3">
 											{#if r.thumbUrl}
-												<img src={r.thumbUrl} alt="Foto laporan" class="h-11 w-11 rounded-xl border border-line object-cover" />
+												<img src={r.thumbUrl} alt="Foto laporan" class="h-11 w-11 shrink-0 rounded-xl border border-line object-cover" />
 											{:else}
-												<div class="flex h-11 w-11 items-center justify-center rounded-xl bg-surface text-[10px] text-muted">-</div>
+												<div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface text-[10px] text-muted">-</div>
 											{/if}
-											<div>
+											<div class="min-w-0">
 												<a class="font-semibold text-ink hover:text-brand-700" href={`/petugas/peta?id=${r.id}`}>#{r.id} · {r.title}</a>
 												<div class="text-xs text-muted">Pelapor: {r.reporterName}</div>
 											</div>
 										</div>
 									</td>
-									<td class="px-5 py-3 text-xs text-muted">{r.placeLabel ?? '-'}</td>
-									<td class="px-5 py-3 text-xs">
+									<td class="text-xs text-muted">{r.placeLabel ?? '-'}</td>
+									<td class="text-xs">
 										{#if r.needsManualBracket}
 											<Chip tone="amber">Bracket manual</Chip>
 										{:else if r.bracketAi}
@@ -170,7 +178,7 @@
 											<span class="text-muted">-</span>
 										{/if}
 									</td>
-									<td class="px-5 py-3">
+									<td>
 										<form method="POST" action="?/claim">
 											<input type="hidden" name="reportId" value={r.id} />
 											<Button type="submit" size="sm">Klaim</Button>
@@ -186,14 +194,18 @@
 							{/each}
 						</tbody>
 					</table>
-				</div>
-			</Card>
+				</TableShell>
+			</SectionCard>
 		</div>
 
-		<Card class="p-5">
-			<h2 class="text-lg font-extrabold text-ink">Panduan Cepat</h2>
-			<p class="mt-1 text-xs text-muted">Aturan penting saat bertugas (sesuai PRD).</p>
-			<div class="mt-4 space-y-4 text-sm">
+		<SectionCard
+			title="Panduan Cepat"
+			description="Aturan penting saat bertugas (sesuai PRD)."
+			icon={BookOpen}
+			tone="amber"
+			bodyClass="p-5 pt-3"
+		>
+			<div class="space-y-4 text-sm">
 				<div class="flex gap-3">
 					<div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 font-bold text-brand-700">1</div>
 					<p class="text-[#52625b]"><span class="font-semibold text-ink">Triage</span>: tandai VALID agar bisa diklaim, atau INVALID jika laporan palsu/tidak relevan (hanya petugas yang boleh).</p>
@@ -215,6 +227,6 @@
 					</p>
 				</div>
 			</div>
-		</Card>
+		</SectionCard>
 	</div>
 </div>

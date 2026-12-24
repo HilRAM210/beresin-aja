@@ -1,9 +1,12 @@
 <script lang="ts">
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Chip from '#lib/components/ui/Chip.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
+	import SectionCard from '#lib/components/ui/SectionCard.svelte';
 	import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+	import { CheckCircle2 } from '@lucide/svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -36,19 +39,17 @@
 </svelte:head>
 
 <div class="space-y-5">
-	<div class="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
-		<div>
-			<h1 class="text-2xl font-extrabold text-ink">Verifikasi Kebersihan</h1>
-			<p class="mt-1 text-sm text-muted">
-				Tinjau laporan CLEANED / OVERDUE_VERIFICATION. Konfirmasi bracket final, lalu nyatakan bersih atau tolak bukti after.
-			</p>
-		</div>
-		<div class="flex flex-wrap gap-2">
+	<PageHeader
+		eyebrow="Petugas"
+		title="Verifikasi Kebersihan"
+		subtitle="Tinjau laporan CLEANED / OVERDUE_VERIFICATION. Konfirmasi bracket final, lalu nyatakan bersih atau tolak bukti after."
+	>
+		{#snippet actions()}
 			<Chip tone="orange">{data.counts.total} menunggu</Chip>
 			<Chip tone="rose">{data.counts.overdue} overdue</Chip>
 			<Chip tone="amber">{data.counts.escalated} lewat deadline</Chip>
-		</div>
-	</div>
+		{/snippet}
+	</PageHeader>
 
 	{#if form?.message}
 		<div
@@ -60,7 +61,7 @@
 		</div>
 	{/if}
 
-	<div class="grid gap-5 xl:grid-cols-[1.35fr_1fr]">
+	<div class="grid items-start gap-5 xl:grid-cols-[1.35fr_1fr]">
 		<div class="space-y-4">
 			{#if data.queue.length === 0}
 				<EmptyState
@@ -109,13 +110,13 @@
 								{:else if item.escalated}
 									<Chip tone="amber">Lewat deadline</Chip>
 								{:else}
-									<span class="font-semibold text-emerald-700">{fmtRemaining(item.remainingMs)}</span>
+									<span class="font-semibold text-emerald-700 tabular-nums">{fmtRemaining(item.remainingMs)}</span>
 								{/if}
 							</div>
 							<div class="pt-1">
 								<a
 									href={`/petugas/verifikasi?id=${item.id}`}
-									class="inline-flex items-center rounded-xl bg-brand-600 px-3 py-2 text-xs font-bold text-white hover:bg-brand-700"
+									class="inline-flex items-center rounded-xl bg-brand-600 px-3 py-2 text-xs font-bold whitespace-nowrap text-white hover:bg-brand-700"
 								>
 									Periksa & Verifikasi
 								</a>
@@ -131,21 +132,18 @@
 				{@const detail = data.detail}
 				{@const report = detail.report}
 				{@const item = data.detailItem}
-				<Card class="p-5">
-					<div class="flex items-start justify-between gap-3">
-						<div class="min-w-0">
-							<p class="text-xs font-bold text-muted uppercase">#{report.id}</p>
-							<h2 class="mt-1 text-lg leading-tight font-extrabold break-words text-ink">{report.title}</h2>
-							<p class="mt-1 text-xs text-muted">
-								Pembersih: {detail.claimedByUser?.name ?? '-'} · {report.placeLabel ?? '-'}
-							</p>
-						</div>
-						<a href="/petugas/verifikasi" class="shrink-0 rounded-xl border border-line px-3 py-1.5 text-xs font-bold text-muted hover:bg-surface">
-							Tutup
-						</a>
-					</div>
+				<SectionCard
+					title={`#${report.id} · ${report.title}`}
+					description={`Pembersih: ${detail.claimedByUser?.name ?? '-'} · ${report.placeLabel ?? '-'}`}
+					icon={CheckCircle2}
+					tone="brand"
+					bodyClass="p-5 pt-3"
+				>
+					{#snippet action()}
+						<Button href="/petugas/verifikasi" variant="secondary" size="sm">Tutup</Button>
+					{/snippet}
 
-					<div class="mt-3 flex flex-wrap items-center gap-2">
+					<div class="flex flex-wrap items-center gap-2">
 						<StatusBadge status={report.status} autoVerified={report.autoVerified} />
 						{#if item?.isOverdueStatus}
 							<Chip tone="rose">Overdue ±{item.overdueHours} jam</Chip>
@@ -160,11 +158,11 @@
 					</div>
 
 					{#if report.reporterId === data.user.id}
-						<p class="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+						<p class="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
 							Kamu pelapor laporan ini — tidak boleh memverifikasi.
 						</p>
 					{:else if detail.claimedByUser?.id === data.user.id}
-						<p class="mt-2 rounded-xl bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-800">
+						<p class="mt-3 rounded-xl bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-800">
 							Kamu pembersih laporan ini — self-verify petugas diizinkan. Poin pembersih & verifikator tetap tercatat terpisah.
 						</p>
 					{/if}
@@ -174,11 +172,11 @@
 					<div class="mt-4 grid grid-cols-2 gap-3 text-xs">
 						<div class="rounded-xl border border-line bg-surface p-2">
 							<p class="font-bold text-ink">Cleaned</p>
-							<p class="mt-0.5 text-muted">{fmtTime(report.cleanedAt)}</p>
+							<p class="mt-0.5 text-muted tabular-nums">{fmtTime(report.cleanedAt)}</p>
 						</div>
 						<div class="rounded-xl border border-line bg-surface p-2">
 							<p class="font-bold text-ink">Deadline verifikasi</p>
-							<p class="mt-0.5 text-muted">{fmtTime(detail.verificationDueAt)}</p>
+							<p class="mt-0.5 text-muted tabular-nums">{fmtTime(detail.verificationDueAt)}</p>
 						</div>
 					</div>
 
@@ -251,7 +249,7 @@
 									type="submit"
 									name="result"
 									value="clean"
-									class="inline-flex items-center justify-center rounded-2xl bg-brand-600 px-4 py-3 text-sm font-bold text-white shadow-soft hover:bg-brand-700"
+									class="inline-flex items-center justify-center rounded-2xl bg-brand-600 px-4 py-3 text-sm font-bold whitespace-nowrap text-white shadow-soft hover:bg-brand-700"
 								>
 									VERIFIED_CLEAN
 								</button>
@@ -259,7 +257,7 @@
 									type="submit"
 									name="result"
 									value="rejected_after"
-									class="inline-flex items-center justify-center rounded-2xl border border-rose-200 bg-white px-4 py-3 text-sm font-bold text-rose-600 hover:bg-rose-50"
+									class="inline-flex items-center justify-center rounded-2xl border border-rose-200 bg-white px-4 py-3 text-sm font-bold whitespace-nowrap text-rose-600 hover:bg-rose-50"
 								>
 									REJECTED_AFTER
 								</button>
@@ -289,10 +287,10 @@
 							</ul>
 						</div>
 					{/if}
-				</Card>
+				</SectionCard>
 			{:else}
 				<Card class="p-6">
-					<h3 class="text-lg font-extrabold text-ink">Detail verifikasi</h3>
+					<h3 class="text-lg font-extrabold text-ink">Detail Verifikasi</h3>
 					<p class="mt-1 text-sm text-muted">Pilih salah satu kartu laporan untuk memeriksa foto before/after dan mengambil keputusan.</p>
 				</Card>
 			{/if}
