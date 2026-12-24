@@ -23,7 +23,7 @@
 		{/if}
 		<h1 class="mt-0.5 text-[22px] leading-tight font-extrabold text-ink sm:text-2xl">{title}</h1>
 		{#if subtitle}
-			<p class="mt-1 max-w-2xl text-[13px] leading-relaxed text-muted">{subtitle}</p>
+			<p class="mt-1 line-clamp-2 max-w-2xl text-[13px] leading-relaxed break-words text-muted" title={subtitle}>{subtitle}</p>
 		{/if}
 	</div>
 	{#if actions}

@@ -27,18 +27,18 @@
 </script>
 
 <Card class="h-full overflow-hidden {klass}">
-	<div class="flex items-start justify-between gap-3 px-5 pt-4 pb-1">
-		<div class="flex min-w-0 items-center gap-3">
+	<div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 px-5 pt-4 pb-1">
+		<div class="flex min-w-0 flex-1 items-start gap-3">
 			{#if icon}
 				{@const Icon = icon}
 				<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl {toneCls.icon}">
 					<Icon size={17} />
 				</span>
 			{/if}
-			<div class="min-w-0">
-				<h2 class="text-base leading-tight font-extrabold text-ink">{title}</h2>
+			<div class="min-w-0 flex-1">
+				<h2 class="line-clamp-2 text-base leading-tight font-extrabold break-words text-ink" title={title}>{title}</h2>
 				{#if description}
-					<p class="mt-0.5 text-xs text-muted">{description}</p>
+					<p class="mt-0.5 line-clamp-2 text-xs break-words text-muted" title={description}>{description}</p>
 				{/if}
 			</div>
 		</div>
