@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, isNotNull, lt, ne, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray, lt, ne, sql } from 'drizzle-orm';
 import { db } from '#lib/server/db/index';
 import { autoVerifyAudits, pointLedger, reports, users, verifications, voucherCodes } from '#lib/server/db/schema';
 import { requireRole } from '#lib/server/auth/guards';
@@ -81,10 +81,40 @@ export const load: PageServerLoad = async () => {
 		.where(gte(reports.createdAt, since7d))
 		.groupBy(sql`date_trunc('day', ${reports.createdAt})`)
 		.orderBy(sql`date_trunc('day', ${reports.createdAt})`);
-	const trend = trendRows.map((r) => ({ day: r.day, total: Number(r.total) }));
+	// Lengkapi 7 hari terakhir (isi 0 untuk hari tanpa laporan) agar sumbu chart kontinu
+	const trendMap = new Map(trendRows.map((r) => [r.day, Number(r.total)]));
+	const trend: Array<{ day: string; total: number }> = [];
+	for (let i = 6; i >= 0; i--) {
+		const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
+		const day = d.toISOString().slice(0, 10);
+		trend.push({ day, total: trendMap.get(day) ?? 0 });
+	}
 
 	const latest = await db.select({ id: reports.id, title: reports.title, status: reports.status, createdAt: reports.createdAt, placeLabel: reports.placeLabel, reporterName: users.name, autoVerified: reports.autoVerified })
 		.from(reports).innerJoin(users, eq(reports.reporterId, users.id)).orderBy(desc(reports.createdAt)).limit(8);
+
+	// Pin peta: laporan aktif + selesai terbaru
+	const mapPins = await db
+		.select({
+			id: reports.id,
+			title: reports.title,
+			status: reports.status,
+			lat: reports.lat,
+			lng: reports.lng
+		})
+		.from(reports)
+		.where(
+			inArray(reports.status, [
+				'reported',
+				'valid',
+				'claimed',
+				'cleaned',
+				'overdue_verification',
+				'verified_clean'
+			])
+		)
+		.orderBy(desc(reports.createdAt))
+		.limit(150);
 
 	const autoProp = Number(verifiedCleanCount.total) ? Math.round((Number(autoVerifiedCount.total) / Number(verifiedCleanCount.total)) * 100) : 0;
 
@@ -105,6 +135,7 @@ export const load: PageServerLoad = async () => {
 		statusMap,
 		trend,
 		latest,
+		mapPins,
 		attention: {
 			overdueTriage,
 			overdueVerification,

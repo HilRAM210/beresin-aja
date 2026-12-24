@@ -72,6 +72,7 @@ export const load: PageServerLoad = async () => {
 	}));
 
 	return {
+		user: actor,
 		stats,
 		triageNewest: triageQueue.slice(0, 5),
 		verificationLatest: verificationQueue.slice(0, 3),
