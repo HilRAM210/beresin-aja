@@ -1,7 +1,13 @@
 <script lang="ts">
-	import Card from '#lib/components/ui/Card.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
+	import FilterBar from '#lib/components/ui/FilterBar.svelte';
+	import TableShell from '#lib/components/ui/TableShell.svelte';
+	import SectionCard from '#lib/components/ui/SectionCard.svelte';
+	import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+	import Chip from '#lib/components/ui/Chip.svelte';
+	import { FileText } from '@lucide/svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -12,10 +18,11 @@
 </svelte:head>
 
 <div class="space-y-5">
-	<div>
-		<h1 class="text-2xl font-extrabold text-ink">Manajemen Laporan</h1>
-		<p class="mt-1 text-sm text-muted">Filter, audit detail, override status/relasi, dan takedown foto. Perubahan sensitif tercatat di audit log.</p>
-	</div>
+	<PageHeader
+		eyebrow="Manajemen"
+		title="Manajemen Laporan"
+		subtitle="Filter, audit detail, override status/relasi, dan takedown foto. Perubahan sensitif tercatat di audit log."
+	/>
 
 	{#if form?.message}
 		<div class="rounded-2xl border px-4 py-3 text-sm font-semibold {form?.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-700'}">
@@ -23,24 +30,24 @@
 		</div>
 	{/if}
 
-	<Card class="p-5">
-		<form method="GET" class="grid gap-3 md:grid-cols-4">
-			<label class="block">
-				<span class="text-xs font-semibold text-[#52625b]">Cari</span>
-				<input name="q" value={data.filters.q} placeholder="Judul/lokasi/pelapor" class="mt-1.5 w-full rounded-2xl border border-line px-3 py-3 text-sm" />
+	<FilterBar>
+		<form method="GET" class="flex flex-1 flex-wrap items-end gap-3">
+			<label class="filter-field">
+				<span>Cari</span>
+				<input name="q" value={data.filters.q} placeholder="Judul / lokasi / pelapor" />
 			</label>
-			<label class="block">
-				<span class="text-xs font-semibold text-[#52625b]">Status</span>
-				<select name="status" class="mt-1.5 w-full rounded-2xl border border-line bg-white px-3 py-3 text-sm">
+			<label class="filter-field">
+				<span>Status</span>
+				<select name="status">
 					<option value="">Semua status</option>
 					{#each data.statuses as s}
 						<option value={s} selected={data.filters.status === s}>{s}</option>
 					{/each}
 				</select>
 			</label>
-			<label class="block">
-				<span class="text-xs font-semibold text-[#52625b]">Flag</span>
-				<select name="flag" class="mt-1.5 w-full rounded-2xl border border-line bg-white px-3 py-3 text-sm">
+			<label class="filter-field">
+				<span>Flag</span>
+				<select name="flag">
 					<option value="">Semua</option>
 					<option value="auto" selected={data.filters.flag === 'auto'}>Auto-verified</option>
 					<option value="manual" selected={data.filters.flag === 'manual'}>Butuh bracket manual</option>
@@ -48,56 +55,58 @@
 			</label>
 			<div class="flex items-end gap-2">
 				<Button type="submit" size="sm">Filter</Button>
-				<a href="/admin/laporan" class="inline-flex items-center rounded-xl border border-line px-3 py-2 text-xs font-bold text-muted hover:bg-surface">Reset</a>
+				<Button href="/admin/laporan" size="sm" variant="secondary">Reset</Button>
 			</div>
 		</form>
-	</Card>
+	</FilterBar>
 
-	<div class="grid gap-5 xl:grid-cols-[1.45fr_1fr]">
-		<Card class="overflow-hidden">
-			<div class="overflow-x-auto">
-				<table class="min-w-full text-sm">
-					<thead class="bg-surface text-left text-xs font-bold uppercase tracking-wide text-muted">
-						<tr>
-							<th class="px-4 py-3">Laporan</th>
-							<th class="px-4 py-3">Status</th>
-							<th class="px-4 py-3">Flag</th>
-							<th class="px-4 py-3">Relasi</th>
+	<div class="grid items-start gap-5 xl:grid-cols-[1.45fr_1fr]">
+		<TableShell>
+			<table>
+				<thead>
+					<tr>
+						<th>Laporan</th>
+						<th>Status</th>
+						<th>Flag</th>
+						<th>Relasi</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each data.rows as r (r.id)}
+						<tr class={data.detail?.report?.id === r.id ? 'bg-brand-50/40' : ''}>
+							<td>
+								<a class="font-semibold text-ink hover:text-brand-700" href={`/admin/laporan?id=${r.id}`}>#{r.id} · {r.title}</a>
+								<div class="text-xs text-muted">{r.reporterName} · {r.placeLabel ?? '-'}</div>
+								<div class="text-[11px] text-muted tabular-nums">{new Date(r.createdAt).toLocaleString('id-ID')}</div>
+							</td>
+							<td><StatusBadge status={r.status} autoVerified={r.autoVerified} /></td>
+							<td class="text-xs">
+								{#if r.autoVerified}<div class="mb-1"><Chip tone="sky">auto-verified</Chip></div>{/if}
+								{#if r.needsManualBracket}<Chip tone="amber">Butuh bracket manual</Chip>{/if}
+								{#if !r.autoVerified && !r.needsManualBracket}<span class="text-muted">-</span>{/if}
+							</td>
+							<td class="text-xs text-muted">
+								{r.relationType ? `${r.relationType} → #${r.relatedReportId ?? r.duplicateOfId ?? '-'}` : '-'}
+							</td>
 						</tr>
-					</thead>
-					<tbody>
-						{#each data.rows as r (r.id)}
-							<tr class="border-t border-line align-top {data.detail?.report?.id === r.id ? 'bg-brand-50/40' : ''}">
-								<td class="px-4 py-3">
-									<a class="font-semibold text-ink hover:text-brand-700" href={`/admin/laporan?id=${r.id}`}>#{r.id} - {r.title}</a>
-									<div class="text-xs text-muted">{r.reporterName} · {r.placeLabel ?? '-'}</div>
-									<div class="text-[11px] text-muted">{new Date(r.createdAt).toLocaleString('id-ID')}</div>
-								</td>
-								<td class="px-4 py-3"><span class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700">{r.status}</span></td>
-								<td class="px-4 py-3 text-xs">
-									{#if r.autoVerified}<div class="font-semibold text-violet-700">auto-verified</div>{/if}
-									{#if r.needsManualBracket}<div class="font-semibold text-amber-700">needs manual bracket</div>{/if}
-									{#if !r.autoVerified && !r.needsManualBracket}<span class="text-muted">-</span>{/if}
-								</td>
-								<td class="px-4 py-3 text-xs text-muted">{r.relationType ? `${r.relationType} -> #${r.relatedReportId ?? r.duplicateOfId ?? '-'}` : '-'}</td>
-							</tr>
-						{:else}
-							<tr><td colspan="4" class="p-4"><EmptyState title="Tidak ada laporan" description="Coba ubah filter." /></td></tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
-		</Card>
+					{:else}
+						<tr><td colspan="4" class="p-4"><EmptyState title="Tidak ada laporan" description="Coba ubah filter." /></td></tr>
+					{/each}
+				</tbody>
+			</table>
+		</TableShell>
 
-		<Card class="p-5">
-			<h2 class="text-lg font-extrabold text-ink">Detail & tindakan admin</h2>
+		<SectionCard title="Detail & Tindakan Admin" description="Audit dan koreksi operasional laporan terpilih." icon={FileText} tone="brand" bodyClass="p-5 pt-3">
 			{#if data.detail}
 				{@const r = data.detail.report}
-				<div class="mt-3 space-y-4">
+				<div class="space-y-4">
 					<div class="rounded-2xl bg-surface p-4 text-sm">
-						<div class="font-bold text-ink">#{r.id} - {r.title}</div>
+						<div class="font-bold text-ink">#{r.id} · {r.title}</div>
 						<div class="text-muted">{data.detail.reporterName} · {r.placeLabel ?? '-'}</div>
-						<div class="mt-1 text-xs text-muted">Status: <span class="font-semibold text-ink">{r.status}</span> · autoVerified: {String(r.autoVerified)} · needsManualBracket: {String(r.needsManualBracket)}</div>
+						<div class="mt-2 flex flex-wrap items-center gap-2">
+							<StatusBadge status={r.status} autoVerified={r.autoVerified} />
+							{#if r.needsManualBracket}<Chip tone="amber">Butuh bracket manual</Chip>{/if}
+						</div>
 						{#if r.description}<p class="mt-2 text-xs text-muted">{r.description}</p>{/if}
 					</div>
 
@@ -105,7 +114,7 @@
 						<input type="hidden" name="reportId" value={r.id} />
 						<div class="text-sm font-bold text-ink">Override status (alasan wajib)</div>
 						<div class="grid grid-cols-2 gap-2">
-							<select name="status" class="rounded-xl border border-line px-3 py-2 text-sm">
+							<select name="status" class="rounded-xl border border-line bg-white px-3 py-2 text-sm">
 								{#each data.statuses as s}<option value={s} selected={s === r.status}>{s}</option>{/each}
 							</select>
 							<input name="reason" required placeholder="Alasan audit" class="rounded-xl border border-line px-3 py-2 text-sm" />
@@ -118,7 +127,7 @@
 						<input type="hidden" name="reportId" value={r.id} />
 						<div class="text-sm font-bold text-ink">Override relasi duplicate/recurrence</div>
 						<div class="grid grid-cols-2 gap-2">
-							<select name="relationType" class="rounded-xl border border-line px-3 py-2 text-sm">
+							<select name="relationType" class="rounded-xl border border-line bg-white px-3 py-2 text-sm">
 								<option value="" selected={!r.relationType}>Tidak ada relasi</option>
 								<option value="duplicate" selected={r.relationType === 'duplicate'}>duplicate</option>
 								<option value="recurrence" selected={r.relationType === 'recurrence'}>recurrence</option>
@@ -135,15 +144,15 @@
 						<div class="space-y-2">
 							{#each data.detail.photos as p}
 								<div class="flex items-center justify-between gap-3 rounded-xl border border-line px-3 py-2 text-xs">
-									<div>
+									<div class="min-w-0">
 										<div class="font-semibold text-ink">#{p.id} · {p.stage}</div>
-										<div class="text-muted">{p.r2Key}</div>
+										<div class="truncate text-muted">{p.r2Key}</div>
 										<div class="text-muted">hidden: {String(p.isHidden)} · {new Date(p.createdAt).toLocaleString('id-ID')}</div>
 									</div>
-									<form method="POST" action="?/takedownPhoto" class="flex items-center gap-2">
+									<form method="POST" action="?/takedownPhoto" class="flex shrink-0 items-center gap-2">
 										<input type="hidden" name="photoId" value={p.id} />
 										<input type="hidden" name="reportId" value={r.id} />
-										<input name="reason" required placeholder="Alasan" class="w-28 rounded-lg border border-line px-2 py-1.5" />
+										<input name="reason" required placeholder="Alasan" class="w-24 rounded-lg border border-line px-2 py-1.5" />
 										<button type="submit" class="rounded-lg border px-2 py-1.5 font-bold {p.isHidden ? 'border-emerald-200 text-emerald-700' : 'border-rose-200 text-rose-700'}">{p.isHidden ? 'Pulihkan' : 'Takedown'}</button>
 									</form>
 								</div>
@@ -156,7 +165,7 @@
 					<div class="grid gap-3 md:grid-cols-2">
 						<div>
 							<div class="mb-2 text-sm font-bold text-ink">Verifikasi</div>
-							<div class="space-y-2 max-h-40 overflow-auto">
+							<div class="max-h-40 space-y-2 overflow-auto">
 								{#each data.detail.verifications as v}
 									<div class="rounded-xl border border-line px-3 py-2 text-xs">
 										<div class="font-semibold text-ink">{v.result} {v.autoVerified ? '(auto)' : ''}</div>
@@ -169,7 +178,7 @@
 						</div>
 						<div>
 							<div class="mb-2 text-sm font-bold text-ink">Ledger poin</div>
-							<div class="space-y-2 max-h-40 overflow-auto">
+							<div class="max-h-40 space-y-2 overflow-auto">
 								{#each data.detail.ledger as l}
 									<div class="rounded-xl border border-line px-3 py-2 text-xs">
 										<div class="font-semibold text-ink">{l.userName} · {l.role} · {l.state}</div>
@@ -183,8 +192,8 @@
 					</div>
 				</div>
 			{:else}
-				<p class="mt-3 text-sm text-muted">Pilih laporan untuk melihat detail.</p>
+				<p class="py-4 text-sm text-muted">Pilih laporan untuk melihat detail.</p>
 			{/if}
-		</Card>
+		</SectionCard>
 	</div>
 </div>

@@ -1,11 +1,21 @@
 <script lang="ts">
-	import Card from '#lib/components/ui/Card.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import StatCard from '#lib/components/ui/StatCard.svelte';
+	import SectionCard from '#lib/components/ui/SectionCard.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
+	import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+	import Chip from '#lib/components/ui/Chip.svelte';
+	import { AlertTriangle, CheckCircle2, ClipboardCheck, Percent } from '@lucide/svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-	const pctManip = $derived(data.stats.totalSampled ? Math.round((data.stats.manipulated / data.stats.totalSampled) * 100) : 0);
+	const pctManip = $derived(
+		data.stats.totalSampled
+			? Math.round((data.stats.manipulated / data.stats.totalSampled) * 100)
+			: 0
+	);
+	const ratioPct = $derived(Math.round(Number(data.stats.autoVerifyPointRatio) * 100));
 </script>
 
 <svelte:head>
@@ -13,10 +23,11 @@
 </svelte:head>
 
 <div class="space-y-5">
-	<div>
-		<h1 class="text-2xl font-extrabold text-ink">Sampling Auto-Verify</h1>
-		<p class="mt-1 text-sm text-muted">Audit manual laporan yang auto-verified. Sah = sisa poin cair. Manipulasi = sisa poin dibatalkan + penalti reputasi.</p>
-	</div>
+	<PageHeader
+		eyebrow="Operasional"
+		title="Sampling Auto-Verify"
+		subtitle="Audit manual laporan auto-verified. Sah = sisa poin cair. Manipulasi = sisa poin dibatalkan + penalti reputasi."
+	/>
 
 	{#if form?.message}
 		<div class="rounded-2xl border px-4 py-3 text-sm font-semibold {form?.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-700'}">
@@ -24,11 +35,35 @@
 		</div>
 	{/if}
 
-	<div class="grid gap-4 md:grid-cols-4">
-		<Card class="p-4"><div class="text-xs font-bold uppercase tracking-wide text-muted">Auto-verified</div><div class="mt-2 text-2xl font-extrabold text-ink">{data.stats.totalAuto}</div></Card>
-		<Card class="p-4"><div class="text-xs font-bold uppercase tracking-wide text-muted">Sudah disampling</div><div class="mt-2 text-2xl font-extrabold text-ink">{data.stats.totalSampled}</div></Card>
-		<Card class="p-4"><div class="text-xs font-bold uppercase tracking-wide text-muted">Manipulasi</div><div class="mt-2 text-2xl font-extrabold {data.stats.manipulated ? 'text-rose-700' : 'text-emerald-700'}">{data.stats.manipulated} ({pctManip}%)</div></Card>
-		<Card class="p-4"><div class="text-xs font-bold uppercase tracking-wide text-muted">Rasio poin auto</div><div class="mt-2 text-2xl font-extrabold text-ink">{Math.round(Number(data.stats.autoVerifyPointRatio) * 100)}%</div><div class="text-xs text-muted">Sisa {100 - Math.round(Number(data.stats.autoVerifyPointRatio) * 100)}% menunggu sampling.</div></Card>
+	<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+		<StatCard
+			label="Auto-verified"
+			value={data.stats.totalAuto}
+			hint="Total laporan ditutup otomatis"
+			icon={ClipboardCheck}
+			tone="violet"
+		/>
+		<StatCard
+			label="Sudah disampling"
+			value={data.stats.totalSampled}
+			hint="Sudah diputuskan admin"
+			icon={CheckCircle2}
+			tone="brand"
+		/>
+		<StatCard
+			label="Manipulasi"
+			value={`${data.stats.manipulated} (${pctManip}%)`}
+			hint="Proporsi temuan manipulasi"
+			icon={AlertTriangle}
+			tone={data.stats.manipulated ? 'rose' : 'emerald'}
+		/>
+		<StatCard
+			label="Rasio poin auto"
+			value={`${ratioPct}%`}
+			hint={`Sisa ${100 - ratioPct}% menunggu sampling`}
+			icon={Percent}
+			tone="sky"
+		/>
 	</div>
 
 	{#if pctManip >= 20 && data.stats.totalSampled >= 5}
@@ -38,18 +73,22 @@
 	{/if}
 
 	<div class="space-y-4">
+		{#if data.queue.length === 0}
+			<EmptyState title="Antrian sampling kosong" description="Tidak ada laporan auto-verified yang menunggu audit." />
+		{/if}
 		{#each data.queue as r (r.id)}
-			<Card class="p-5">
-				<div class="flex flex-wrap items-start justify-between gap-3">
-					<div>
-						<div class="text-lg font-extrabold text-ink">#{r.id} - {r.title}</div>
-						<div class="text-sm text-muted">{r.placeLabel ?? '-'} · status {r.status}</div>
-						<div class="mt-1 text-xs text-muted">Pembersih: {r.cleanerName ?? '-'} (rep {r.cleanerReputation ?? '-'}) · Bracket final: {r.bracketFinal ?? '-'}</div>
-					</div>
-					<div class="rounded-full bg-violet-100 px-3 py-1 text-xs font-bold text-violet-700">auto-verified</div>
-				</div>
+			<SectionCard
+				title={`#${r.id} · ${r.title}`}
+				description={`${r.placeLabel ?? '-'} · Pembersih: ${r.cleanerName ?? '-'} (rep ${r.cleanerReputation ?? '-'}) · Bracket final: ${r.bracketFinal ?? '-'}`}
+				icon={ClipboardCheck}
+				tone="violet"
+				bodyClass="p-5 pt-3"
+			>
+				{#snippet action()}
+					<StatusBadge status={r.status} autoVerified />
+				{/snippet}
 
-				<div class="mt-4 grid gap-4 lg:grid-cols-[1fr_320px]">
+				<div class="grid gap-4 lg:grid-cols-[1fr_320px]">
 					<div>
 						<div class="mb-2 text-sm font-bold text-ink">Foto bukti</div>
 						<div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -69,7 +108,7 @@
 								{#each r.cleanerLedger as l}
 									<div class="flex items-center justify-between rounded-xl border border-line px-3 py-2 text-xs">
 										<span class="text-muted">{l.state} · {l.reason ?? '-'}</span>
-										<span class="font-bold {l.points >= 0 ? 'text-emerald-700' : 'text-rose-700'}">{l.points > 0 ? '+' : ''}{l.points}</span>
+										<span class="font-bold tabular-nums {l.points >= 0 ? 'text-emerald-700' : 'text-rose-700'}">{l.points > 0 ? '+' : ''}{l.points}</span>
 									</div>
 								{:else}
 									<p class="text-xs text-muted">Tidak ada ledger pembersih.</p>
@@ -80,7 +119,10 @@
 
 					<form method="POST" action="?/decide" class="space-y-3 rounded-2xl border border-line p-4">
 						<input type="hidden" name="reportId" value={r.id} />
-						<div class="text-sm font-bold text-ink">Keputusan sampling</div>
+						<div class="flex items-center justify-between gap-2">
+							<div class="text-sm font-bold text-ink">Keputusan sampling</div>
+							{#if r.bracketFinal}<Chip tone="neutral">Bracket: {r.bracketFinal}</Chip>{/if}
+						</div>
 						<label class="block">
 							<span class="text-xs font-semibold text-[#52625b]">Hasil</span>
 							<select name="decision" class="mt-1.5 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm">
@@ -95,9 +137,7 @@
 						<Button type="submit">Simpan keputusan</Button>
 					</form>
 				</div>
-			</Card>
-		{:else}
-			<EmptyState title="Antrian sampling kosong" description="Tidak ada laporan auto-verified yang menunggu audit." />
+			</SectionCard>
 		{/each}
 	</div>
 </div>

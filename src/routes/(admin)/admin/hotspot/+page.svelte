@@ -1,9 +1,26 @@
 <script lang="ts">
-	import Card from '#lib/components/ui/Card.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import StatCard from '#lib/components/ui/StatCard.svelte';
+	import SectionCard from '#lib/components/ui/SectionCard.svelte';
+	import TableShell from '#lib/components/ui/TableShell.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
+	import MapView from '#lib/components/map/MapView.svelte';
+	import { Calendar, Flame, MapPin, Repeat } from '@lucide/svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+
+	const pins = $derived(
+		data.hotspots
+			.map((h, i) => ({
+				id: i,
+				lat: Number(h.lat),
+				lng: Number(h.lng),
+				title: `${h.placeLabel ?? `Titik #${i + 1}`} · ${h.total} recurrence`,
+				color: '#e11d48'
+			}))
+			.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng))
+	);
 </script>
 
 <svelte:head>
@@ -11,50 +28,81 @@
 </svelte:head>
 
 <div class="space-y-5">
-	<div>
-		<h1 class="text-2xl font-extrabold text-ink">Hotspot Recurrence</h1>
-		<p class="mt-1 text-sm text-muted">Titik dengan laporan berulang (recurrence). Informasi untuk koordinasi, bukan sanksi otomatis.</p>
+	<PageHeader
+		eyebrow="Operasional"
+		title="Hotspot Recurrence"
+		subtitle="Titik dengan laporan berulang (recurrence). Informasi untuk koordinasi, bukan sanksi otomatis."
+	/>
+
+	<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+		<StatCard
+			label="Ambang"
+			value={`≥ ${data.config.threshold}`}
+			hint="laporan recurrence"
+			icon={Repeat}
+			tone="rose"
+		/>
+		<StatCard
+			label="Periode"
+			value={`${data.config.periodDays} hari`}
+			hint="jendela pengamatan"
+			icon={Calendar}
+			tone="sky"
+		/>
+		<StatCard
+			label="Radius acuan"
+			value={`${data.config.radiusM} m`}
+			hint="titik yang dianggap sama"
+			icon={MapPin}
+			tone="brand"
+		/>
 	</div>
 
-	<div class="grid gap-4 md:grid-cols-3">
-		<Card class="p-4"><div class="text-xs font-bold uppercase tracking-wide text-muted">Ambang</div><div class="mt-2 text-2xl font-extrabold text-ink">&ge; {data.config.threshold}</div><div class="text-xs text-muted">recurrence</div></Card>
-		<Card class="p-4"><div class="text-xs font-bold uppercase tracking-wide text-muted">Periode</div><div class="mt-2 text-2xl font-extrabold text-ink">{data.config.periodDays} hari</div></Card>
-		<Card class="p-4"><div class="text-xs font-bold uppercase tracking-wide text-muted">Radius acuan</div><div class="mt-2 text-2xl font-extrabold text-ink">{data.config.radiusM} m</div></Card>
-	</div>
+	<SectionCard
+		title="Peta Hotspot"
+		description="Sebaran titik recurrence yang memenuhi ambang."
+		icon={Flame}
+		tone="rose"
+		bodyClass="p-5 pt-3"
+	>
+		{#if pins.length > 0}
+			<MapView {pins} height="340px" />
+		{:else}
+			<div class="flex h-56 items-center justify-center rounded-2xl border border-dashed border-line bg-surface text-sm text-muted">
+				Belum ada titik hotspot untuk ditampilkan di peta.
+			</div>
+		{/if}
+	</SectionCard>
 
-	<Card class="p-5">
-		<h2 class="text-lg font-extrabold text-ink">Peta Hotspot</h2>
-		<p class="mb-4 text-sm text-muted">Placeholder peta (integrasi Google Maps wilayah Banten dipasang saat data geo/map dipakai penuh). Daftar hotspot tetap tersedia di bawah.</p>
-		<div class="flex h-56 items-center justify-center rounded-2xl border border-dashed border-line bg-surface text-sm text-muted">
-			Peta Banten (hotspot overlay) - akan ditampilkan saat integrasi map aktif.
-		</div>
-	</Card>
-
-	<Card class="overflow-hidden">
-		<div class="border-b border-line px-5 py-4">
-			<h2 class="text-lg font-extrabold text-ink">Daftar Hotspot</h2>
-			<p class="text-sm text-muted">Titik yang memenuhi ambang recurrence dalam periode.</p>
-		</div>
-		<div class="overflow-x-auto">
-			<table class="min-w-full text-sm">
-				<thead class="bg-surface text-left text-xs font-bold uppercase tracking-wide text-muted">
+	<SectionCard
+		title="Daftar Hotspot"
+		description="Titik yang memenuhi ambang recurrence dalam periode."
+		icon={Flame}
+		tone="rose"
+		bodyClass="px-0 pt-2 pb-0"
+	>
+		<TableShell bare>
+			<table>
+				<thead>
 					<tr>
-						<th class="px-4 py-3">Titik/Area</th>
-						<th class="px-4 py-3">Jumlah recurrence</th>
-						<th class="px-4 py-3">Periode terlihat</th>
-						<th class="px-4 py-3">Laporan terkait</th>
+						<th>Titik / Area</th>
+						<th>Jumlah recurrence</th>
+						<th>Periode terlihat</th>
+						<th>Laporan terkait</th>
 					</tr>
 				</thead>
 				<tbody>
 					{#each data.hotspots as h, i}
-						<tr class="border-t border-line align-top">
-							<td class="px-4 py-3">
+						<tr>
+							<td>
 								<div class="font-semibold text-ink">{h.placeLabel ?? `Titik #${i + 1}`}</div>
-								<div class="text-xs text-muted">Ref laporan: #{h.relatedReportId ?? '-'} · ({h.lat?.toFixed?.(5) ?? '-'}, {h.lng?.toFixed?.(5) ?? '-'})</div>
+								<div class="text-xs text-muted tabular-nums">Ref laporan: #{h.relatedReportId ?? '-'} · ({h.lat?.toFixed?.(5) ?? '-'}, {h.lng?.toFixed?.(5) ?? '-'})</div>
 							</td>
-							<td class="px-4 py-3"><span class="rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-700">{h.total}</span></td>
-							<td class="px-4 py-3 text-xs text-muted">{new Date(h.firstSeen as any).toLocaleDateString('id-ID')} - {new Date(h.lastSeen as any).toLocaleDateString('id-ID')}</td>
-							<td class="px-4 py-3 text-xs text-muted">
+							<td><span class="rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-700 tabular-nums">{h.total}</span></td>
+							<td class="text-xs text-muted tabular-nums">
+								{new Date(h.firstSeen as any).toLocaleDateString('id-ID')} – {new Date(h.lastSeen as any).toLocaleDateString('id-ID')}
+							</td>
+							<td class="text-xs text-muted">
 								{#if h.relatedReportId && (data.byRelated as any)[h.relatedReportId]}
 									{#each (data.byRelated as any)[h.relatedReportId].slice(0, 5) as r}
 										<a class="block hover:text-brand-700" href={`/admin/laporan?id=${r.id}`}>#{r.id} {r.title} ({r.status})</a>
@@ -69,6 +117,6 @@
 					{/each}
 				</tbody>
 			</table>
-		</div>
-	</Card>
+		</TableShell>
+	</SectionCard>
 </div>

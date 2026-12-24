@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import ProfilePanel from '#lib/components/profile/ProfilePanel.svelte';
 	import type { PageProps } from './$types';
 
@@ -9,4 +10,7 @@
 	<title>Profil Admin — Beresin Aja</title>
 </svelte:head>
 
-<ProfilePanel user={data.user} />
+<div class="space-y-5">
+	<PageHeader eyebrow="Akun" title="Profil" subtitle="Informasi akun dan reputasi." />
+	<ProfilePanel user={data.user} />
+</div>

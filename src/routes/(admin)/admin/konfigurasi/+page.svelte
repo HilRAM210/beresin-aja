@@ -1,7 +1,9 @@
 <script lang="ts">
-	import Card from '#lib/components/ui/Card.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
+	import SectionCard from '#lib/components/ui/SectionCard.svelte';
+	import { Settings } from '@lucide/svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -12,10 +14,11 @@
 </svelte:head>
 
 <div class="space-y-5">
-	<div>
-		<h1 class="text-2xl font-extrabold text-ink">Konfigurasi</h1>
-		<p class="mt-1 text-sm text-muted">Atur parameter operasional. Semua perubahan disimpan ke audit log.</p>
-	</div>
+	<PageHeader
+		eyebrow="Operasional"
+		title="Konfigurasi"
+		subtitle="Atur parameter operasional. Semua perubahan disimpan ke audit log."
+	/>
 
 	{#if form?.message}
 		<div class="rounded-2xl border px-4 py-3 text-sm font-semibold {form?.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-700'}">
@@ -24,11 +27,7 @@
 	{/if}
 
 	{#each data.groups as group}
-		<Card class="p-5">
-			<div class="mb-4">
-				<h2 class="text-lg font-extrabold text-ink">{group.title}</h2>
-				<p class="text-sm text-muted">{group.description}</p>
-			</div>
+		<SectionCard title={group.title} description={group.description} icon={Settings} tone="brand" bodyClass="p-5 pt-3">
 			<form method="POST" action="?/save" class="space-y-4">
 				{#each group.keys as key}
 					<input type="hidden" name="keys" value={key} />
@@ -58,11 +57,11 @@
 						{/if}
 					{/each}
 				</div>
-				<div class="flex items-center gap-3">
+				<div class="flex flex-wrap items-center gap-3">
 					<Button type="submit">Simpan {group.title}</Button>
 					<span class="text-xs text-muted">Tercatat di Audit Log (before/after).</span>
 				</div>
 			</form>
-		</Card>
+		</SectionCard>
 	{/each}
 </div>
