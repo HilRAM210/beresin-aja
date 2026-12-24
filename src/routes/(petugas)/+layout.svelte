@@ -24,7 +24,7 @@
 
 <SidebarShell
 	{nav}
-	subtitle="Ringkasan operasional dan tugas lapangan."
+	panelLabel="Panel Petugas"
 	userName={data.user.name}
 	userRole={data.user.role === 'admin' ? 'Admin' : 'Petugas'}
 	userEmail={data.user.email}

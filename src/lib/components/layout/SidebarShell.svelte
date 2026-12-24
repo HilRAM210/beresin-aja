@@ -1,7 +1,17 @@
 <script lang="ts">
 	import type { Component, Snippet } from 'svelte';
 	import { page } from '$app/state';
-	import { Bell, ChevronDown, Leaf, LogOut, Menu, Search, User, X } from '@lucide/svelte';
+	import {
+		Bell,
+		ChevronDown,
+		ChevronRight,
+		Leaf,
+		LogOut,
+		Menu,
+		Search,
+		User,
+		X
+	} from '@lucide/svelte';
 
 	type NavItem = { href: string; label: string; icon: Component; badge?: string };
 	type NavGroup = { label: string; items: NavItem[] };
@@ -9,7 +19,7 @@
 	let {
 		nav,
 		groups,
-		subtitle = 'Ringkasan operasional dan manajemen sistem.',
+		panelLabel = 'Panel',
 		userName = 'Admin',
 		userRole = 'Admin',
 		userEmail = '',
@@ -18,7 +28,7 @@
 	}: {
 		nav?: NavItem[];
 		groups?: NavGroup[];
-		subtitle?: string;
+		panelLabel?: string;
 		userName?: string;
 		userRole?: string;
 		userEmail?: string;
@@ -143,19 +153,20 @@
 
 	<div class="min-w-0 flex-1">
 		<header class="sticky top-0 z-30 border-b border-[#e6eeea] bg-[#f3f8f6]/90 backdrop-blur">
-			<div class="flex items-center justify-between gap-4 px-5 py-4 lg:px-8">
-				<div class="flex min-w-0 items-center gap-4">
+			<div class="flex items-center justify-between gap-4 px-5 py-3 lg:px-8">
+				<div class="flex min-w-0 items-center gap-3">
 					<button
-						class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#e6eeea] bg-white text-muted lg:hidden"
+						class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#e6eeea] bg-white text-muted lg:hidden"
 						onclick={() => (drawerOpen = true)}
 						aria-label="Buka menu"
 					>
 						<Menu size={20} />
 					</button>
-					<div class="min-w-0">
-						<h2 class="text-2xl font-extrabold leading-tight text-ink md:text-[32px]">{pageTitle}</h2>
-						<p class="mt-1 text-sm text-muted">{subtitle}</p>
-					</div>
+					<nav aria-label="Breadcrumb" class="flex min-w-0 items-center gap-1.5">
+						<span class="shrink-0 text-xs font-semibold text-muted">{panelLabel}</span>
+						<ChevronRight size={13} class="shrink-0 text-[#9aa8a1]" />
+						<span class="truncate text-sm font-extrabold text-ink">{pageTitle}</span>
+					</nav>
 				</div>
 				<div class="flex items-center gap-3">
 					<div class="hidden h-12 w-[280px] items-center rounded-2xl border border-[#e6eeea] bg-white px-4 md:flex xl:w-[340px]">

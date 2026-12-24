@@ -7,6 +7,7 @@
 		size = 'md',
 		full = false,
 		disabled = false,
+		href,
 		onclick,
 		children
 	}: {
@@ -15,6 +16,7 @@
 		size?: 'sm' | 'md';
 		full?: boolean;
 		disabled?: boolean;
+		href?: string;
 		onclick?: (e: MouseEvent) => void;
 		children?: Snippet;
 	} = $props();
@@ -31,15 +33,18 @@
 		sm: 'px-3 py-2 text-xs rounded-xl gap-1.5',
 		md: 'px-5 py-3.5 text-sm rounded-2xl gap-2'
 	};
+
+	const baseCls = $derived(
+		`inline-flex items-center justify-center font-bold transition-colors disabled:opacity-50 disabled:pointer-events-none ${variants[variant]} ${sizes[size]} ${full ? 'w-full' : ''}`
+	);
 </script>
 
-<button
-	{type}
-	{disabled}
-	{onclick}
-	class="inline-flex items-center justify-center font-bold transition-colors disabled:opacity-50 disabled:pointer-events-none {variants[
-		variant
-	]} {sizes[size]} {full ? 'w-full' : ''}"
->
-	{@render children?.()}
-</button>
+{#if href}
+	<a {href} {onclick} class={baseCls}>
+		{@render children?.()}
+	</a>
+{:else}
+	<button {type} {disabled} {onclick} class={baseCls}>
+		{@render children?.()}
+	</button>
+{/if}

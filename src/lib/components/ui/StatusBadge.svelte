@@ -7,16 +7,7 @@
 		status,
 		autoVerified = false
 	}: {
-		status:
-			| 'reported'
-			| 'valid'
-			| 'claimed'
-			| 'cleaned'
-			| 'overdue_verification'
-			| 'verified_clean'
-			| 'rejected_after'
-			| 'invalid'
-			| 'expired';
+		status: string;
 		autoVerified?: boolean;
 	} = $props();
 
