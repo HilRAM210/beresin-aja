@@ -91,8 +91,8 @@
 							</div>
 						</div>
 						<div class="space-y-2 p-4">
-							<div class="flex items-start justify-between gap-2">
-								<a class="font-semibold text-ink hover:text-brand-700" href={`/petugas/verifikasi?id=${item.id}`}>
+							<div class="flex flex-wrap items-start justify-between gap-1.5">
+								<a class="min-w-0 flex-1 font-semibold break-words text-ink hover:text-brand-700" href={`/petugas/verifikasi?id=${item.id}`}>
 									#{item.id} · {item.title}
 								</a>
 								<StatusBadge status={item.status} />
@@ -107,7 +107,7 @@
 								{#if item.isOverdueStatus}
 									<Chip tone="rose">Overdue ±{item.overdueHours} jam</Chip>
 								{:else if item.escalated}
-									<Chip tone="amber">Lewat deadline verifikasi</Chip>
+									<Chip tone="amber">Lewat deadline</Chip>
 								{:else}
 									<span class="font-semibold text-emerald-700">{fmtRemaining(item.remainingMs)}</span>
 								{/if}
@@ -133,14 +133,14 @@
 				{@const item = data.detailItem}
 				<Card class="p-5">
 					<div class="flex items-start justify-between gap-3">
-						<div>
+						<div class="min-w-0">
 							<p class="text-xs font-bold text-muted uppercase">#{report.id}</p>
-							<h2 class="mt-1 text-lg leading-tight font-extrabold text-ink">{report.title}</h2>
+							<h2 class="mt-1 text-lg leading-tight font-extrabold break-words text-ink">{report.title}</h2>
 							<p class="mt-1 text-xs text-muted">
 								Pembersih: {detail.claimedByUser?.name ?? '-'} · {report.placeLabel ?? '-'}
 							</p>
 						</div>
-						<a href="/petugas/verifikasi" class="rounded-xl border border-line px-3 py-1.5 text-xs font-bold text-muted hover:bg-surface">
+						<a href="/petugas/verifikasi" class="shrink-0 rounded-xl border border-line px-3 py-1.5 text-xs font-bold text-muted hover:bg-surface">
 							Tutup
 						</a>
 					</div>
@@ -150,7 +150,7 @@
 						{#if item?.isOverdueStatus}
 							<Chip tone="rose">Overdue ±{item.overdueHours} jam</Chip>
 						{:else if item?.escalated}
-							<Chip tone="amber">Lewat deadline verifikasi</Chip>
+							<Chip tone="amber">Lewat deadline</Chip>
 						{:else if item}
 							<Chip tone="brand">{fmtRemaining(item.remainingMs)}</Chip>
 						{/if}

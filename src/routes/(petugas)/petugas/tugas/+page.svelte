@@ -99,7 +99,7 @@
 													type="button"
 													disabled
 													title="Menunggu modul kamera/upload (Fase 4)"
-													class="inline-flex cursor-not-allowed items-center rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-muted opacity-70"
+													class="inline-flex cursor-not-allowed items-center rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold whitespace-nowrap text-muted opacity-70"
 												>
 													Unggah before/after
 												</button>

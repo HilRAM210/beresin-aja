@@ -3,9 +3,12 @@
 
 	let {
 		tone = 'neutral',
+		title = '',
 		children
 	}: {
 		tone?: 'neutral' | 'brand' | 'amber' | 'sky' | 'rose' | 'orange' | 'violet';
+		/** Tooltip opsional untuk teks yang terpotong (truncate). */
+		title?: string;
 		children?: Snippet;
 	} = $props();
 
@@ -21,9 +24,10 @@
 </script>
 
 <span
-	class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap {tones[
+	class="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap {tones[
 		tone
 	]}"
+	title={title || undefined}
 >
-	{@render children?.()}
+	<span class="min-w-0 truncate">{@render children?.()}</span>
 </span>

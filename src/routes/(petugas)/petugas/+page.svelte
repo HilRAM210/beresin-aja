@@ -140,16 +140,18 @@
 						{#each data.priority as item (item.href)}
 							{@const Icon = priorityIcons[item.tone] ?? Clock}
 							<li>
-								<a href={item.href} class="flex items-center gap-3 rounded-2xl px-2 py-2.5 transition-colors hover:bg-surface">
+								<a href={item.href} class="flex items-start gap-3 rounded-2xl px-2 py-2.5 transition-colors hover:bg-surface">
 									<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl {toneClasses[item.tone].icon}">
 										<Icon size={17} />
 									</span>
 									<span class="min-w-0 flex-1">
 										<span class="block truncate text-sm font-semibold text-ink">#{item.id} · {item.title}</span>
-										<span class="block truncate text-[11px] text-muted">{item.sub}</span>
+										<span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+											<Chip tone={item.tone}>{item.label}</Chip>
+											<span class="min-w-0 truncate text-[11px] text-muted">{item.sub}</span>
+										</span>
 									</span>
-									<Chip tone={item.tone}>{item.label}</Chip>
-									<ArrowRight size={15} class="shrink-0 text-muted" />
+									<ArrowRight size={15} class="mt-0.5 shrink-0 text-muted" />
 								</a>
 							</li>
 						{/each}
@@ -253,7 +255,7 @@
 					<ul class="space-y-2.5">
 						{#each data.verificationLatest as v (v.id)}
 							<li>
-								<a href={`/petugas/verifikasi?id=${v.id}`} class="flex items-center gap-3 rounded-2xl border border-line p-2.5 transition-colors hover:bg-surface">
+								<a href={`/petugas/verifikasi?id=${v.id}`} class="flex items-start gap-3 rounded-2xl border border-line p-2.5 transition-colors hover:bg-surface">
 									<div class="flex shrink-0 -space-x-2">
 										{#if v.beforePhotos[0]}
 											<img src={v.beforePhotos[0]} alt="Before" class="h-10 w-10 rounded-xl border-2 border-white object-cover shadow-card" />
@@ -263,15 +265,17 @@
 										{/if}
 									</div>
 									<div class="min-w-0 flex-1">
-										<div class="truncate text-sm font-semibold text-ink">#{v.id} · {v.title}</div>
-										<div class="truncate text-[11px] text-muted">Pembersih: {v.cleanerName ?? '-'}</div>
+										<div class="flex flex-wrap items-start justify-between gap-1.5">
+											<span class="min-w-0 flex-1 truncate text-sm font-semibold text-ink">#{v.id} · {v.title}</span>
+											<StatusBadge status={v.status} />
+										</div>
+										<div class="mt-0.5 truncate text-[11px] text-muted">Pembersih: {v.cleanerName ?? '-'}</div>
 										{#if v.isOverdueStatus}
 											<div class="text-[11px] font-bold text-rose-600">Overdue ±{v.overdueHours} jam</div>
 										{:else if v.escalated}
-											<div class="text-[11px] font-bold text-orange-600">Lewat deadline verifikasi</div>
+											<div class="text-[11px] font-bold text-orange-600">Lewat deadline</div>
 										{/if}
 									</div>
-									<StatusBadge status={v.status} />
 								</a>
 							</li>
 						{/each}

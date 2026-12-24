@@ -26,7 +26,7 @@
 	const style = $derived(styles[status] ?? styles.reported);
 </script>
 
-<span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold {style.cls}">
+<span class="inline-flex max-w-full shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold whitespace-nowrap {style.cls}">
 	{style.label}
 	{#if autoVerified}
 		<span class="rounded-full bg-white/70 px-1.5 py-0.5 text-[9px] uppercase tracking-wide">

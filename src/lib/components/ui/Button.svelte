@@ -30,12 +30,12 @@
 	};
 
 	const sizes: Record<string, string> = {
-		sm: 'px-3 py-2 text-xs rounded-xl gap-1.5',
+		sm: 'px-3 py-2 text-xs rounded-xl gap-1.5 whitespace-nowrap',
 		md: 'px-5 py-3.5 text-sm rounded-2xl gap-2'
 	};
 
 	const baseCls = $derived(
-		`inline-flex items-center justify-center font-bold transition-colors disabled:opacity-50 disabled:pointer-events-none ${variants[variant]} ${sizes[size]} ${full ? 'w-full' : ''}`
+		`inline-flex max-w-full min-w-0 items-center justify-center text-center leading-snug font-bold transition-colors disabled:pointer-events-none disabled:opacity-50 ${variants[variant]} ${sizes[size]} ${full ? 'w-full' : ''}`
 	);
 </script>
 

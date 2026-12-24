@@ -33,7 +33,7 @@ export const load: PageServerLoad = async () => {
 		priority.push({
 			id: v.id,
 			title: v.title,
-			label: `Overdue verifikasi · ${v.overdueHours} jam`,
+			label: `Overdue · ${v.overdueHours} jam`,
 			sub: `Pembersih: ${v.cleanerName ?? '-'}`,
 			href: `/petugas/verifikasi?id=${v.id}`,
 			urgent: true,
@@ -55,7 +55,7 @@ export const load: PageServerLoad = async () => {
 		priority.push({
 			id: v.id,
 			title: v.title,
-			label: 'Menunggu verifikasi (lewat deadline)',
+			label: 'Lewat deadline',
 			sub: `Pembersih: ${v.cleanerName ?? '-'}`,
 			href: `/petugas/verifikasi?id=${v.id}`,
 			urgent: false,
