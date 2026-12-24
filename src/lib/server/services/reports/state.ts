@@ -150,8 +150,10 @@ export function canVerify(
 	}
 
 	const isPetugas = verifier.role === 'petugas' || verifier.role === 'admin';
-	const selfVerify = isPetugas && report.claimedBy === verifier.id;
-	if (selfVerify) return { ok: true, selfVerify: true };
+	// Petugas/admin adalah verifikator berwenang: bebas syarat reputasi & check-in GPS user.
+	// Tetap tidak boleh memverifikasi laporan yang ia laporkan sendiri (dicek di atas).
+	// Self-verify (petugas yang membersihkan laporannya sendiri) ditandai lewat `selfVerify`.
+	if (isPetugas) return { ok: true, selfVerify: report.claimedBy === verifier.id };
 
 	if (report.claimedBy === verifier.id) {
 		return {

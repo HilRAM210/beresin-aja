@@ -8,6 +8,9 @@ export type AuditAction =
 	// Triase & status
 	| 'INVALID_REPORT'
 	| 'UPDATE_STATUS'
+	| 'SET_MANUAL_BRACKET'
+	| 'CLAIM_REPORT'
+	| 'VERIFY_REPORT'
 	// User
 	| 'BLOCK_USER'
 	| 'UNBLOCK_USER'

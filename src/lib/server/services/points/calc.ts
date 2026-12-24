@@ -30,6 +30,11 @@ export function splitAutoVerify(
 	return { released, remaining: points - released };
 }
 
+/** Ubah reputasi (0–100) dengan delta dari config; hasil selalu di-clamp. */
+export function clampReputation(current: number, delta: number): number {
+	return Math.min(100, Math.max(0, current + delta));
+}
+
 export interface LedgerRowLike {
 	points: number;
 	state: 'pending' | 'available' | 'revoked';

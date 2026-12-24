@@ -124,6 +124,26 @@ describe('canVerify (hybrid + pengecualian petugas self-verify)', () => {
 		expect(res).toEqual({ ok: true, selfVerify: true });
 	});
 
+	it('petugas lain (bukan pembersih) boleh memverifikasi tanpa check-in & syarat reputasi', () => {
+		const res = canVerify({
+			report,
+			verifier: { id: 5, role: 'petugas', reputation: 0 },
+			distanceM: null,
+			config: cfg
+		});
+		expect(res).toEqual({ ok: true, selfVerify: false });
+	});
+
+	it('admin lain boleh memverifikasi tanpa check-in', () => {
+		const res = canVerify({
+			report,
+			verifier: { id: 6, role: 'admin', reputation: 0 },
+			distanceM: null,
+			config: cfg
+		});
+		expect(res).toEqual({ ok: true, selfVerify: false });
+	});
+
 	it('petugas yang jadi pelapor tetap dilarang', () => {
 		const res = canVerify({
 			report: { ...report, claimedBy: 8 },

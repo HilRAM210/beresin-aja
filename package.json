@@ -18,6 +18,7 @@
 		"db:migrate": "drizzle-kit migrate",
 		"db:push": "drizzle-kit push",
 		"db:seed": "node --import tsx --env-file=.env scripts/seed.ts",
+		"db:seed:petugas": "node --import tsx --env-file=.env scripts/seed-petugas.ts",
 		"test": "vitest run",
 		"test:watch": "vitest"
 	},

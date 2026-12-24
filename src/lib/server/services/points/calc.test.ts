@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanerPoints, splitAutoVerify, sumBalance } from './calc';
+import { clampReputation, cleanerPoints, splitAutoVerify, sumBalance } from './calc';
 
 const cfg = { point_cleaner_ringan: 20, point_cleaner_sedang: 35, point_cleaner_berat: 50 };
 
@@ -22,6 +22,15 @@ describe('splitAutoVerify (rasio 0.7)', () => {
 
 	it('rasio 1 → semua cair', () => {
 		expect(splitAutoVerify(35, 1)).toEqual({ released: 35, remaining: 0 });
+	});
+});
+
+describe('clampReputation', () => {
+	it('menambah/mengurangi delta dan clamp 0–100', () => {
+		expect(clampReputation(50, 2)).toBe(52);
+		expect(clampReputation(50, -10)).toBe(40);
+		expect(clampReputation(99, 5)).toBe(100);
+		expect(clampReputation(3, -10)).toBe(0);
 	});
 });
 
