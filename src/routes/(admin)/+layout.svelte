@@ -47,12 +47,20 @@
 		'/admin/konfigurasi': 'Atur parameter operasional sistem. Perubahan tercatat di audit log.',
 		'/admin/audit': 'Jejak aksi sensitif admin/petugas/sistem.',
 		'/admin/sampling': 'Audit manual laporan auto-verified sebelum sisa poin dicairkan.',
-		'/admin/hotspot': 'Pantau titik recurrence berulang untuk koordinasi lapangan.'
+		'/admin/hotspot': 'Pantau titik recurrence berulang untuk koordinasi lapangan.',
+		'/admin/profil': 'Informasi akun dan keamanan.'
 	};
 
 	const subtitle = $derived(subtitles[page.url.pathname] ?? 'Manajemen panel admin Beresin Aja.');
 </script>
 
-<SidebarShell {groups} {subtitle} userName={data.user.name} userRole={data.user.role === 'admin' ? 'Admin' : data.user.role}>
+<SidebarShell
+	{groups}
+	{subtitle}
+	userName={data.user.name}
+	userRole={data.user.role === 'admin' ? 'Admin' : data.user.role}
+	userEmail={data.user.email}
+	profileHref="/admin/profil"
+>
 	{@render children()}
 </SidebarShell>

@@ -27,6 +27,8 @@
 	subtitle="Ringkasan operasional dan tugas lapangan."
 	userName={data.user.name}
 	userRole={data.user.role === 'admin' ? 'Admin' : 'Petugas'}
+	userEmail={data.user.email}
+	profileHref="/petugas/profil"
 >
 	{@render children()}
 </SidebarShell>

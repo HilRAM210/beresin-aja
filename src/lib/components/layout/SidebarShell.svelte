@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Component, Snippet } from 'svelte';
 	import { page } from '$app/state';
-	import { Bell, ChevronDown, Leaf, LogOut, Menu, Search, X } from '@lucide/svelte';
+	import { Bell, ChevronDown, Leaf, LogOut, Menu, Search, User, X } from '@lucide/svelte';
 
 	type NavItem = { href: string; label: string; icon: Component; badge?: string };
 	type NavGroup = { label: string; items: NavItem[] };
@@ -12,6 +12,8 @@
 		subtitle = 'Ringkasan operasional dan manajemen sistem.',
 		userName = 'Admin',
 		userRole = 'Admin',
+		userEmail = '',
+		profileHref = '/profil',
 		children
 	}: {
 		nav?: NavItem[];
@@ -19,10 +21,31 @@
 		subtitle?: string;
 		userName?: string;
 		userRole?: string;
+		userEmail?: string;
+		profileHref?: string;
 		children?: Snippet;
 	} = $props();
 
 	let drawerOpen = $state(false);
+	let userMenuOpen = $state(false);
+	let userMenuEl = $state<HTMLDivElement | undefined>(undefined);
+
+	// Tutup menu user saat klik di luar / tekan Escape
+	$effect(() => {
+		if (!userMenuOpen) return;
+		const onPointerDown = (e: PointerEvent) => {
+			if (userMenuEl && !userMenuEl.contains(e.target as Node)) userMenuOpen = false;
+		};
+		const onKeyDown = (e: KeyboardEvent) => {
+			if (e.key === 'Escape') userMenuOpen = false;
+		};
+		document.addEventListener('pointerdown', onPointerDown);
+		document.addEventListener('keydown', onKeyDown);
+		return () => {
+			document.removeEventListener('pointerdown', onPointerDown);
+			document.removeEventListener('keydown', onKeyDown);
+		};
+	});
 
 	const sections = $derived<NavGroup[]>(
 		groups ?? (nav ? [{ label: 'Menu Utama', items: nav }] : [])
@@ -35,7 +58,10 @@
 		return p === href || p.startsWith(href + '/');
 	}
 
-	const pageTitle = $derived(allItems.find((n) => isActive(n.href))?.label ?? 'Dashboard');
+	const pageTitle = $derived(
+		allItems.find((n) => isActive(n.href))?.label ??
+			(page.url.pathname.endsWith('/profil') ? 'Profil' : 'Dashboard')
+	);
 	const initials = $derived(
 		userName
 			.split(' ')
@@ -140,13 +166,63 @@
 						<Bell size={20} />
 						<span class="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
 					</div>
-					<div class="hidden items-center gap-3 rounded-2xl border border-[#e6eeea] bg-white py-1.5 pr-4 pl-2 sm:flex">
-						<div class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-100 text-sm font-extrabold text-brand-800">{initials}</div>
-						<div class="text-left">
-							<p class="text-sm leading-tight font-bold text-ink">{userName}</p>
-							<p class="text-[11px] text-muted">{userRole}</p>
-						</div>
-						<ChevronDown size={16} class="ml-1 text-[#7a8a82]" />
+					<div class="relative" bind:this={userMenuEl}>
+						<button
+							type="button"
+							class="flex items-center gap-2 rounded-2xl border border-[#e6eeea] bg-white py-1.5 pr-2 pl-2 text-left transition hover:bg-surface sm:gap-3 sm:pr-4"
+							onclick={() => (userMenuOpen = !userMenuOpen)}
+							aria-haspopup="menu"
+							aria-expanded={userMenuOpen}
+							aria-label="Menu akun"
+						>
+							<span class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-100 text-sm font-extrabold text-brand-800">{initials}</span>
+							<span class="hidden text-left sm:block">
+								<span class="block text-sm leading-tight font-bold text-ink">{userName}</span>
+								<span class="block text-[11px] text-muted">{userRole}</span>
+							</span>
+							<ChevronDown
+								size={16}
+								class="ml-0.5 text-[#7a8a82] transition-transform sm:ml-1 {userMenuOpen
+									? 'rotate-180'
+									: ''}"
+							/>
+						</button>
+
+						{#if userMenuOpen}
+							<div
+								class="absolute top-full right-0 z-50 mt-2 w-64 overflow-hidden rounded-2xl border border-[#e6eeea] bg-white shadow-soft"
+								role="menu"
+								aria-label="Menu akun"
+							>
+								<div class="border-b border-line px-4 py-3">
+									<p class="truncate text-sm font-bold text-ink">{userName}</p>
+									<p class="mt-0.5 truncate text-[11px] text-muted">
+										{userRole}{#if userEmail} · {userEmail}{/if}
+									</p>
+								</div>
+								<div class="p-1.5">
+									<a
+										href={profileHref}
+										role="menuitem"
+										class="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#52625b] hover:bg-[#f4faf7] hover:text-ink"
+										onclick={() => (userMenuOpen = false)}
+									>
+										<User size={18} />
+										Profil saya
+									</a>
+									<form method="POST" action="/logout">
+										<button
+											type="submit"
+											role="menuitem"
+											class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-50"
+										>
+											<LogOut size={18} />
+											Keluar
+										</button>
+									</form>
+								</div>
+							</div>
+						{/if}
 					</div>
 				</div>
 			</div>
