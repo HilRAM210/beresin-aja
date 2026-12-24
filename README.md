@@ -62,8 +62,9 @@ npm run dev            # → http://localhost:5173
 | --- | --- | --- |
 | Admin | `admin@beresinaja.local` | `admin12345` |
 | Petugas | `rina@beresinaja.local` | `petugas123` *(dibuat manual, area Serang)* |
+| Petugas (fixture) | `petugas.demo@beresinaja.local` | `petugas123` *(dari `db:seed:petugas`)* |
 
-Ganti password sebelum dipakai di luar development.
+Ganti password sebelum dipakai di luar development. Fixture dev petugas (`npm run db:seed:petugas`) membuat 9 laporan contoh `[DEMO]` di berbagai status + foto contoh di R2; jalankan `npm run db:seed:petugas -- --reset` untuk membuat ulang.
 
 ## Script yang Tersedia
 
@@ -77,6 +78,7 @@ Ganti password sebelum dipakai di luar development.
 | `npm run db:migrate` | Terapkan migrasi ke database |
 | `npm run db:push` | Push skema langsung (eksperimen lokal, tanpa file migrasi) |
 | `npm run db:seed` | Seed idempoten: config `app_config`, akun admin, voucher contoh |
+| `npm run db:seed:petugas` | Fixture dev petugas: 9 laporan `[DEMO]` semua status + foto contoh R2 (tambah `-- --reset` untuk buat ulang) |
 
 ## Struktur Singkat
 
