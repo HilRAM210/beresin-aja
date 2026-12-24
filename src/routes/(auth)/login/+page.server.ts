@@ -7,21 +7,15 @@ import { users } from '#lib/server/db/schema';
 import { verifyPassword } from '#lib/server/auth/password';
 import { hit, reset } from '#lib/server/auth/rate-limit';
 import { createSession, SESSION_COOKIE } from '#lib/server/auth/session';
-import { homeFor } from '#lib/server/auth/guards';
+import { resolvePostLoginTarget } from '#lib/server/auth/redirect';
 import { loginSchema } from '#lib/server/auth/schemas';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals, url }) => {
 	if (locals.user) {
-		redirect(303, safeRedirect(url.searchParams.get('redirectTo')) ?? homeFor(locals.user.role));
+		redirect(303, resolvePostLoginTarget(locals.user.role, url.searchParams.get('redirectTo')));
 	}
 };
-
-function safeRedirect(target: string | null): string | null {
-	// Hanya path internal (tolak //host untuk open-redirect)
-	if (target && target.startsWith('/') && !target.startsWith('//')) return target;
-	return null;
-}
 
 export const actions: Actions = {
 	default: async (event) => {
@@ -67,7 +61,7 @@ export const actions: Actions = {
 			expires: expiresAt
 		});
 
-		const target = safeRedirect(event.url.searchParams.get('redirectTo')) ?? homeFor(user.role);
+		const target = resolvePostLoginTarget(user.role, event.url.searchParams.get('redirectTo'));
 		redirect(303, target);
 	}
 };
