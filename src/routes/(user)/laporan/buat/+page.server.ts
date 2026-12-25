@@ -74,7 +74,7 @@ export const actions: Actions = {
 		if (String(form.get('fromCamera') ?? '') !== 'true') {
 			return fail(422, {
 				message:
-					'Foto laporan wajib diambil dari kamera in-app (galeri tidak diterima). Ambil foto lewat tombol Kamera.'
+					'Foto laporan wajib diambil dari kamera aplikasi. Foto dari galeri tidak diterima. Ambil foto lewat tombol Kamera.'
 			});
 		}
 

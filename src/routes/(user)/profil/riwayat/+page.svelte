@@ -36,13 +36,13 @@
 				if (copiedCode === code) copiedCode = null;
 			}, 1800);
 		} catch {
-			toast.show('Gagal menyalin — salin kode secara manual.');
+			toast.show('Gagal menyalin. Salin kode secara manual.');
 		}
 	}
 </script>
 
 <svelte:head>
-	<title>Riwayat Kontribusi — Beresin Aja</title>
+	<title>Riwayat Poin - Beresin Aja</title>
 </svelte:head>
 
 <section class="px-5 pt-5">
@@ -56,14 +56,14 @@
 	<h2 class="text-2xl font-extrabold text-ink">Riwayat Kontribusi</h2>
 	<p class="mt-1 text-sm text-muted">
 		Semua poin yang kamu peroleh dan tukarkan. Saldo tersedia
-		<b class="text-brand-700">{formatNumber(data.summary.balance.available)}</b> · pending
+		<b class="text-brand-700">{formatNumber(data.summary.balance.available)}</b>. Poin menunggu
 		<b class="text-amber-600">{formatNumber(data.summary.balance.pending)}</b>.
 	</p>
 
 	<div class="mt-5">
 		<h3 class="mb-3 font-extrabold text-ink">Penukaran voucher</h3>
 		{#if data.redemptions.length === 0}
-			<EmptyState title="Belum ada penukaran" description="Tukar poin tersedia menjadi voucher di halaman Voucher." />
+			<EmptyState title="Belum ada penukaran" description="Tukar poinmu menjadi voucher di halaman Voucher." />
 		{:else}
 			<div class="space-y-3">
 				{#each data.redemptions as rd (rd.id)}
@@ -74,7 +74,7 @@
 								<p class="mt-0.5 text-xs text-muted">{formatDateTime(rd.createdAt)}</p>
 							</div>
 							<div class="shrink-0 text-right">
-								<Chip tone="brand">Berhasil</Chip>
+								<Chip tone="brand">Berhasil ditukar</Chip>
 								<p class="mt-1 text-xs font-bold text-orange-700">−{formatNumber(rd.pointsSpent)}</p>
 							</div>
 						</div>
@@ -127,14 +127,15 @@
 								<div class="min-w-0">
 									<p class="truncate text-sm font-semibold text-ink">
 										{LEDGER_ROLE_LABELS[row.role] ?? row.role}
-										{row.reportTitle ? `· ${row.reportTitle}` : ''}
 									</p>
-									<p class="truncate text-xs text-muted">
-										{LEDGER_STATE_LABELS[row.state] ?? row.state} · {formatDateTime(row.createdAt)}
-										{#if row.reason}
-											· {row.reason}
-										{/if}
-									</p>
+									{#if row.reportTitle}
+										<p class="truncate text-xs text-muted">{row.reportTitle}</p>
+									{/if}
+									<p class="truncate text-xs text-muted">{LEDGER_STATE_LABELS[row.state] ?? row.state}</p>
+									<p class="truncate text-xs text-muted">{formatDateTime(row.createdAt)}</p>
+									{#if row.reason}
+										<p class="truncate text-xs text-muted">{row.reason}</p>
+									{/if}
 								</div>
 							</div>
 							<span class="shrink-0 text-sm font-extrabold tabular-nums {row.points > 0
@@ -152,5 +153,5 @@
 			</div>
 		{/if}
 	</div>
-	<p class="mt-3 text-center text-[11px] text-muted">Poin pending cair otomatis setelah laporan verified clean. Poin dibatalkan bila laporan tidak valid.</p>
+	<p class="mt-3 text-center text-[11px] text-muted">Poin menunggu cair setelah laporan selesai. Poin dibatalkan bila laporan tidak valid.</p>
 </section>

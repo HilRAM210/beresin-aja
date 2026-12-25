@@ -1,36 +1,42 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
-	import { goto, invalidateAll } from '$app/navigation';
+	import { invalidateAll } from '$app/navigation';
 	import Button from '#lib/components/ui/Button.svelte';
+	import Card from '#lib/components/ui/Card.svelte';
 	import Chip from '#lib/components/ui/Chip.svelte';
+	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
+	import DeadlineChip from '#lib/components/ui/DeadlineChip.svelte';
+	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
+	import Lightbox from '#lib/components/ui/Lightbox.svelte';
 	import Modal from '#lib/components/ui/Modal.svelte';
+	import PageHeader from '#lib/components/ui/PageHeader.svelte';
+	import Segment from '#lib/components/ui/Segment.svelte';
 	import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
+	import Timeline from '#lib/components/ui/Timeline.svelte';
+	import TimelineItem from '#lib/components/ui/TimelineItem.svelte';
 	import MapView from '#lib/components/map/MapView.svelte';
 	import CameraCapture from '#lib/components/user/CameraCapture.svelte';
 	import { toast } from '#lib/components/ui/toast.svelte';
-	import { getClientPosition } from '#lib/utils/geo';
-	import { describeActionResultError } from '#lib/utils/forms';
 	import {
-		bracketLabel,
-		formatDateTime,
-		formatDistance,
-		formatNumber,
-		formatRemaining,
-		timeAgo
-	} from '#lib/utils/format';
+		photoStageLabel,
+		statusLabel,
+		verifyResultLabel,
+		VOLUME_LEVEL_PENDING,
+		volumeLevelLabel
+	} from '#lib/labels';
+	import { formatDateTime, formatDistance, formatSignedPoints } from '#lib/utils/format';
+	import { getClientPosition } from '#lib/utils/geo';
 	import {
 		Check,
 		ChevronLeft,
-		ChevronRight,
 		Clock,
 		FileText,
 		Hand,
 		Info,
 		MapPin,
 		ShieldCheck,
-		Upload,
-		X
+		Upload
 	} from '@lucide/svelte';
 	import type { PageProps } from './$types';
 
@@ -39,18 +45,23 @@
 	const v = $derived(data.view);
 	const r = $derived(v?.report ?? null);
 	const cfg = $derived(v?.config ?? null);
+	const serverNow = $derived(v?.now ?? null);
 
-	let claimOpen = $state(false);
-	let verifyOpen = $state(false);
-	let cameraStage = $state<'before_cleaner' | 'after' | null>(null);
-	let uploading = $state(false);
-	let uploadError = $state<string | null>(null);
+	// Sukses lewat toast; error tampil sebagai banner yang persisten.
+	$effect(() => {
+		if (form?.ok && form?.message) toast.show(form.message);
+	});
 
-	const mapPins = $derived(
-		r ? [{ id: r.id, lat: r.lat, lng: r.lng, title: r.title, color: '#f43f5e' }] : []
-	);
+	// --- Bagian halaman (Ringkasan, Kronologi, Foto, Aksi) ---
+	let tab = $state('ringkasan');
+	const TABS = [
+		{ value: 'ringkasan', label: 'Ringkasan' },
+		{ value: 'kronologi', label: 'Kronologi' },
+		{ value: 'foto', label: 'Foto' },
+		{ value: 'aksi', label: 'Aksi' }
+	];
 
-	// --- status turunan ---
+	// --- status turunan & guard aksi (logika tidak berubah) ---
 	const isReporter = $derived(v?.isReporter ?? false);
 	const isCleaner = $derived(v?.isCleaner ?? false);
 	const isClaiming = $derived(r?.status === 'claimed' && isCleaner);
@@ -77,198 +88,253 @@
 		if (isCleaner) return 'Pembersih tidak boleh memverifikasi laporannya sendiri.';
 		if (v.viewer.role !== 'user') return 'Gunakan panel petugas untuk verifikasi.';
 		if (v.viewer.reputation < cfg.verifierMinReputation)
-			return `Reputasi minimal ${cfg.verifierMinReputation} untuk memverifikasi (reputasimu ${v.viewer.reputation}).`;
+			return `Reputasi minimal ${cfg.verifierMinReputation} untuk memverifikasi. Reputasimu ${v.viewer.reputation}.`;
 		return '';
 	});
 
-	const claimRemaining = $derived(
-		r?.claimedExpiresAt ? new Date(r.claimedExpiresAt).getTime() - Date.now() : null
+	// --- hitung mundur tenggat (WS7) ---
+	const deadline = $derived.by(() => {
+		if (!r || !v) return null;
+		if (r.status === 'reported') return r.slaDeadline ?? null;
+		if (r.status === 'claimed' && isClaiming) return r.claimedExpiresAt ?? null;
+		if (r.status === 'cleaned' || r.status === 'overdue_verification')
+			return v.verificationDueAt ?? r.verificationDueAt ?? null;
+		return null;
+	});
+	const deadlineLabel = $derived(
+		r?.status === 'reported' ? 'batas triase' : r?.status === 'claimed' ? 'batas klaim' : 'batas verifikasi'
+	);
+	const deadlineConsequence = $derived(
+		r?.status === 'reported'
+			? 'Segera diperiksa petugas'
+			: r?.status === 'claimed'
+				? 'Klaim dilepas otomatis'
+				: 'Akan diverifikasi otomatis bila belum diperiksa'
 	);
 
+	// --- foto per tahap ---
 	const beforeReporter = $derived(v?.photos.beforeReporter ?? []);
 	const beforeCleaner = $derived(v?.photos.beforeCleaner ?? []);
 	const afterPhotos = $derived(v?.photos.after ?? []);
 	const allPhotos = $derived([...beforeReporter, ...beforeCleaner, ...afterPhotos]);
 	const hasBeforeCleaner = $derived(beforeCleaner.length > 0);
 	const hasAfter = $derived(afterPhotos.length > 0);
+	let lightboxSrc = $state<string | null>(null);
+	const PHOTO_STAGE_KEYS = ['before_reporter', 'before_cleaner', 'after'] as const;
 
-	// Galeri foto: indeks aktif + geser (swipe) / klik thumbnail
-	let photoIndex = $state(0);
-	const safeIndex = $derived(
-		allPhotos.length === 0 ? 0 : Math.min(Math.max(photoIndex, 0), allPhotos.length - 1)
+	// --- peta ---
+	const mapPins = $derived(
+		r ? [{ id: r.id, lat: r.lat, lng: r.lng, title: r.title, color: '#f43f5e' }] : []
 	);
-	const heroPhoto = $derived(allPhotos[safeIndex]?.url ?? null);
-	const heroStage = $derived(allPhotos[safeIndex]?.stage ?? 'before_reporter');
 
-	const STAGE_LABELS: Record<string, string> = {
-		before_reporter: 'Foto Before',
-		before_cleaner: 'Before Pembersih',
-		after: 'Foto After'
-	};
-	const heroStageLabel = $derived(STAGE_LABELS[heroStage] ?? 'Foto');
+	// --- tingkat volume ---
+	const volumeEstimateLabel = $derived(
+		r?.bracketAi
+			? volumeLevelLabel(r.bracketAi)
+			: r?.needsManualBracket
+				? VOLUME_LEVEL_PENDING
+				: '-'
+	);
+	const volumeEstimateNote = $derived(
+		r?.confidence != null
+			? `Keyakinan ${Math.round(r.confidence * 100)}%`
+			: r?.needsManualBracket
+				? 'Ditentukan petugas saat triase.'
+				: 'Estimasi awal belum tersedia.'
+	);
 
-	function goPhoto(i: number) {
-		if (allPhotos.length === 0) return;
-		photoIndex = (i + allPhotos.length) % allPhotos.length;
-	}
-
-	let swipeStartX: number | null = null;
-	let swipeStartY: number | null = null;
-	function onHeroPointerDown(e: PointerEvent) {
-		swipeStartX = e.clientX;
-		swipeStartY = e.clientY;
-	}
-	function onHeroPointerUp(e: PointerEvent) {
-		if (swipeStartX == null || swipeStartY == null) return;
-		const dx = e.clientX - swipeStartX;
-		const dy = e.clientY - swipeStartY;
-		swipeStartX = null;
-		swipeStartY = null;
-		if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return;
-		goPhoto(safeIndex + (dx < 0 ? 1 : -1));
-	}
-
-	// bracket kandidat poin pembersih
+	// --- poin ---
 	const cleanerBracket = $derived(r?.bracketFinal ?? r?.bracketCleaner ?? r?.bracketAi ?? null);
 	const cleanerPointsPreview = $derived.by(() => {
 		if (!cfg || !cleanerBracket) return null;
 		return cfg.pointCleaner[cleanerBracket as 'ringan' | 'sedang' | 'berat'] ?? null;
 	});
+	const pointStateText = $derived(
+		r?.status === 'verified_clean'
+			? r.autoVerified
+				? 'Sebagian poin cair otomatis. Sisanya menunggu pemeriksaan admin.'
+				: 'Poin sudah cair.'
+			: r?.status === 'invalid'
+				? 'Poin pelapor dibatalkan.'
+				: 'Poin tertunda sampai laporan selesai.'
+	);
 
-	// timeline
-	const timeline = $derived.by(() => {
-		if (!r || !v || !cfg) return [] as Array<{ title: string; meta: string; done: boolean }>;
-		const items: Array<{ title: string; meta: string; done: boolean }> = [];
+	const reporterInitials = $derived(
+		(v?.reporter?.name ?? v?.reporterName ?? '?')
+			.split(/\s+/)
+			.map((w: string) => w[0])
+			.slice(0, 2)
+			.join('')
+			.toUpperCase()
+	);
+
+	// --- kronologi ---
+	interface TimelineEntry {
+		title: string;
+		time?: string;
+		lines: string[];
+		done: boolean;
+	}
+
+	const timeline = $derived.by<TimelineEntry[]>(() => {
+		if (!r || !v) return [];
+		const items: TimelineEntry[] = [];
 		items.push({
 			title: 'Laporan dibuat',
-			meta: `${formatDateTime(r.createdAt)} · oleh ${v.reporterName}`,
+			time: formatDateTime(r.createdAt),
+			lines: [`Pelapor: ${v.reporterName}`],
 			done: true
 		});
 		if (!r.needsManualBracket && r.bracketAi) {
-			items.push({
-				title: 'Estimasi AI diterima',
-				meta: `Bracket: ${bracketLabel(r.bracketAi)}${r.confidence != null ? ` (${Math.round(r.confidence * 100)}%)` : ''} · pending konfirmasi`,
-				done: true
-			});
+			const lines = [`Tingkat volume estimasi awal: ${volumeLevelLabel(r.bracketAi)}`];
+			if (r.confidence != null) lines.push(`Keyakinan ${Math.round(r.confidence * 100)}%`);
+			lines.push('Menunggu konfirmasi.');
+			items.push({ title: 'Estimasi awal diterima', lines, done: true });
 		} else if (r.needsManualBracket) {
 			items.push({
-				title: 'Estimasi AI belum tersedia',
-				meta: 'Petugas akan menentukan bracket saat triase',
+				title: 'Estimasi awal belum tersedia',
+				lines: ['Petugas menentukan tingkat volume saat triase.'],
 				done: true
 			});
 		}
 		if (r.triagedAt) {
 			items.push({
 				title:
-					r.status === 'invalid' || r.status === 'expired'
-						? `Triage: ${r.status === 'invalid' ? 'INVALID' : 'KEDALUWARSA'}`
-						: 'Divalidasi petugas',
-				meta: `${formatDateTime(r.triagedAt)} · status ${r.status === 'invalid' ? 'INVALID' : 'VALID'}`,
+					r.status === 'invalid'
+						? 'Triase: laporan tidak sah'
+						: r.status === 'expired'
+							? 'Laporan kedaluwarsa saat triase'
+							: 'Laporan dinyatakan sah',
+				time: formatDateTime(r.triagedAt),
+				lines: [],
 				done: true
 			});
 		} else if (r.status === 'reported') {
 			items.push({
-				title: 'Menunggu triage petugas',
-				meta: `Batas SLA triage ${formatDateTime(r.slaDeadline)}`,
+				title: 'Menunggu triase petugas',
+				lines: r.slaDeadline ? [`Batas triase ${formatDateTime(r.slaDeadline)}`] : [],
 				done: false
 			});
 		}
 		if (r.claimedAt) {
 			items.push({
 				title: `Diklaim oleh ${v.claimedByUser?.name ?? 'pembersih'}`,
-				meta: `${formatDateTime(r.claimedAt)}${r.claimedExpiresAt ? ` · batas klaim ${formatDateTime(r.claimedExpiresAt)}` : ''}`,
+				time: formatDateTime(r.claimedAt),
+				lines:
+					r.claimedExpiresAt && r.status === 'claimed'
+						? [`Batas klaim ${formatDateTime(r.claimedExpiresAt)}`]
+						: [],
 				done: true
 			});
 		}
 		if (hasBeforeCleaner) {
 			items.push({
-				title: 'Foto before pembersih diunggah',
-				meta: r.bracketCleaner
-					? `Bracket kandidat: ${bracketLabel(r.bracketCleaner)}`
-					: 'Bracket kandidat menunggu (manual/verifikator)',
+				title: 'Foto sebelum dibersihkan diunggah',
+				lines: r.bracketCleaner
+					? [`Tingkat volume: ${volumeLevelLabel(r.bracketCleaner)}`]
+					: ['Tingkat volume belum ditentukan.'],
 				done: true
 			});
 		}
 		if (r.cleanedAt) {
 			items.push({
-				title: 'Foto after diunggah — CLEANED',
-				meta: `${formatDateTime(r.cleanedAt)} · menunggu verifikasi`,
+				title: 'Foto sesudah dibersihkan diunggah',
+				time: formatDateTime(r.cleanedAt),
+				lines: ['Menunggu verifikasi.'],
 				done: true
 			});
 		}
 		if (r.status === 'overdue_verification') {
 			items.push({
-				title: 'Overdue verifikasi',
-				meta: `Masuk antrian prioritas petugas sejak ${formatDateTime(r.overdueAt)}`,
+				title: statusLabel(r.status),
+				time: formatDateTime(r.overdueAt ?? r.updatedAt),
+				lines: ['Masuk antrean prioritas petugas.'],
 				done: false
 			});
 		}
-		// riwayat verifikasi (termasuk rejected_after sebelumnya)
-		for (const ver of v.verifications) {
+		// riwayat verifikasi, urut waktu dari yang paling lama
+		for (const ver of [...v.verifications].reverse()) {
+			const lines = [`Oleh ${ver.verifierName}`];
+			if (ver.bracketFinal) lines.push(`Tingkat volume akhir: ${volumeLevelLabel(ver.bracketFinal)}`);
+			if (ver.note) lines.push(`Catatan: ${ver.note}`);
 			items.push({
-				title:
-					ver.result === 'clean'
-						? `Verifikasi bersih${ver.autoVerified ? ' (otomatis)' : ''}`
-						: 'Bukti after ditolak (REJECTED_AFTER)',
-				meta: `${formatDateTime(ver.createdAt)} · oleh ${ver.verifierName}${ver.bracketFinal ? ` · bracket final ${bracketLabel(ver.bracketFinal)}` : ''}${ver.note ? ` · "${ver.note}"` : ''}`,
+				title: ver.autoVerified ? 'Diverifikasi otomatis' : verifyResultLabel(ver.result),
+				time: formatDateTime(ver.createdAt),
+				lines,
 				done: true
 			});
 		}
 		if (r.status === 'verified_clean') {
 			items.push({
-				title: r.autoVerified ? 'Selesai — verifikasi otomatis' : 'Selesai — VERIFIED_CLEAN',
-				meta: r.autoVerified
-					? `Poin pembersih cair ${Math.round(cfg.autoVerifyPointRatio * 100)}%, sisanya menunggu audit admin`
-					: 'Semua poin pending cair',
+				title: 'Laporan selesai',
+				time: formatDateTime(r.verifiedAt ?? r.updatedAt),
+				lines: v.verifierUser?.name ? [`Oleh ${v.verifierUser.name}`] : [],
 				done: true
 			});
 		}
 		if (r.status === 'invalid') {
-			items.push({
-				title: 'Laporan tidak valid',
-				meta: 'Poin pelapor dibatalkan, reputasi pelapor turun',
-				done: true
-			});
+			items.push({ title: 'Laporan tidak sah', lines: [], done: true });
 		}
 		if (r.status === 'expired') {
-			items.push({ title: 'Laporan kedaluwarsa', meta: 'Tanpa aktivitas dalam batas waktu', done: true });
+			items.push({
+				title: 'Laporan kedaluwarsa',
+				lines: ['Tidak ada aktivitas sampai batas waktu.'],
+				done: true
+			});
 		}
 		if (r.status === 'valid' && !r.claimedAt) {
 			items.push({
 				title: 'Menunggu diklaim pembersih',
-				meta: 'Belum ada yang klaim. Klaim eksklusif + batas waktu.',
+				lines: ['Belum ada yang mengklaim.'],
 				done: false
 			});
 		}
 		return items;
 	});
 
-	// tampilkan riwayat penolakan sebelumnya (bukan status baru)
-	const lastRejection = $derived(v?.verifications.find((x) => x.result === 'rejected_after') ?? null);
+	// --- aksi: klaim (konfirmasi dulu) ---
+	let claimConfirmOpen = $state(false);
+	let claimConfirmed = $state(false);
+	let claimFormEl = $state<HTMLFormElement | null>(null);
+	const claimConsequence = $derived(
+		`Klaim berlaku untuk satu orang, dengan batas waktu ${cfg?.claimTimeoutHours ?? '-'} jam. Lewat batas waktu, klaim dilepas otomatis dan laporan dibuka kembali.`
+	);
 
-	// --- aksi ---
-	const submitClaim: SubmitFunction = () => async ({ result, update }) => {
-		if (result.type === 'success') {
-			claimOpen = false;
-			const msg = (result.data as any)?.message;
-			if (msg) toast.show(msg);
-			await update();
-			await invalidateAll();
-		} else if (result.type === 'failure') {
-			const msg = (result.data as any)?.message ?? 'Gagal mengklaim laporan.';
-			toast.show(msg);
-			await update({ reset: false });
-		} else {
-			toast.show(describeActionResultError(result, 'Gagal mengklaim laporan.'));
-			await update();
+	const enhanceClaim: SubmitFunction = ({ cancel, formElement }) => {
+		if (!claimConfirmed) {
+			cancel();
+			claimFormEl = formElement;
+			claimConfirmOpen = true;
+			return;
 		}
+		claimConfirmed = false;
 	};
 
+	function confirmClaim() {
+		claimConfirmOpen = false;
+		claimConfirmed = true;
+		claimFormEl?.requestSubmit();
+	}
+
+	// --- aksi: verifikasi (tolak bukti perlu konfirmasi) ---
+	let verifyOpen = $state(false);
 	let verifyPoint = $state<{ lat: number; lng: number } | null>(null);
 	let verifyLocError = $state<string | null>(null);
 	let verifyLocating = $state(false);
 	let bracketFinal = $state('');
 	let verifyNote = $state('');
+	let verifyFormEl = $state<HTMLFormElement | null>(null);
+	let rejectConfirmOpen = $state(false);
+	let rejectConfirmed = $state(false);
+	let rejectSubmitterEl = $state<HTMLButtonElement | null>(null);
+
+	const bracketHelp = $derived.by(() => {
+		if (!r || !cfg) return '';
+		const base = r.bracketCleaner ?? r.bracketAi;
+		const basePart = base ? ` (${volumeLevelLabel(base)})` : '';
+		const aiPart = r.bracketAi ? ` (${volumeLevelLabel(r.bracketAi)})` : '';
+		return `Nilai awal dari estimasi pembersih${basePart}. Bisa disesuaikan, maksimal ${cfg.bracketCapStep} tingkat di atas estimasi pelapor${aiPart}.`;
+	});
 
 	async function openVerify() {
 		verifyOpen = true;
@@ -278,49 +344,61 @@
 		verifyNote = '';
 		verifyLocating = true;
 		try {
-			// check-in GPS fresh (maximumAge 0) — lokasi dicatat server saat submit
+			// check-in GPS baru dicatat server saat keputusan dikirim
 			const pos = await getClientPosition({ fresh: true });
 			verifyPoint = { lat: pos.lat, lng: pos.lng };
 			if (r && cfg) {
 				const { distanceMeters } = await import('#lib/utils/geo');
 				const d = distanceMeters(pos, { lat: r.lat, lng: r.lng });
 				if (d > cfg.verifierCheckinRadiusM) {
-					verifyLocError = `Kamu berada ${formatDistance(d)} dari titik laporan — check-in butuh ≤ ${cfg.verifierCheckinRadiusM} m.`;
+					verifyLocError = `Kamu berada ${formatDistance(d)} dari titik laporan. Check-in harus maksimal ${cfg.verifierCheckinRadiusM} meter.`;
 				}
 			}
 		} catch (err) {
-			verifyLocError = err instanceof Error ? err.message : 'Gagal check-in GPS.';
+			verifyLocError = err instanceof Error ? err.message : 'Gagal mengambil lokasi untuk check-in.';
 		} finally {
 			verifyLocating = false;
 		}
 	}
 
-	const submitVerify: SubmitFunction = () => async ({ result, update }) => {
-		if (result.type === 'success') {
-			verifyOpen = false;
-			const msg = (result.data as any)?.message;
-			if (msg) toast.show(msg);
-			await update();
-			await invalidateAll();
-		} else if (result.type === 'failure') {
-			const msg = (result.data as any)?.message ?? 'Verifikasi gagal.';
-			toast.show(msg);
-			await update({ reset: false });
-		} else {
-			toast.show(describeActionResultError(result, 'Verifikasi gagal.'));
-			await update();
+	const enhanceVerify: SubmitFunction = ({ cancel, formElement, submitter }) => {
+		if (
+			submitter instanceof HTMLButtonElement &&
+			submitter.value === 'rejected_after' &&
+			!rejectConfirmed
+		) {
+			cancel();
+			verifyFormEl = formElement;
+			rejectSubmitterEl = submitter;
+			rejectConfirmOpen = true;
+			return;
 		}
+		rejectConfirmed = false;
+		return async ({ result, update }) => {
+			if (result.type === 'success') verifyOpen = false;
+			await update({ reset: false });
+		};
 	};
+
+	function confirmReject() {
+		rejectConfirmOpen = false;
+		rejectConfirmed = true;
+		if (verifyFormEl && rejectSubmitterEl) verifyFormEl.requestSubmit(rejectSubmitterEl);
+	}
+
+	// --- aksi: foto lewat kamera ---
+	let cameraStage = $state<'before_cleaner' | 'after' | null>(null);
+	let uploading = $state(false);
+	let uploadError = $state<string | null>(null);
 
 	async function onCameraCapture(blob: Blob) {
 		const stage = cameraStage;
 		if (!stage || !r) return;
-		// Tutup kamera langsung — proses GPS + upload berjalan di latar, tombol aksi menampilkan status.
+		// Tutup kamera langsung. GPS lalu unggah berjalan di latar.
 		cameraStage = null;
 		uploading = true;
 		uploadError = null;
 		try {
-			// GPS saat foto diambil = lokasi in-app; maximumAge 60 dtk cukup untuk validasi radius 100 m
 			const pos = await getClientPosition();
 			const fd = new FormData();
 			fd.set('stage', stage);
@@ -330,10 +408,15 @@
 			const res = await fetch(`/api/reports/${r.id}/photos`, { method: 'POST', body: fd });
 			const body = await res.json().catch(() => ({}));
 			if (res.status === 413) {
-				throw new Error('Ukuran foto terlalu besar untuk server. Coba foto lain atau naikkan BODY_SIZE_LIMIT.');
+				throw new Error('Ukuran foto terlalu besar. Coba foto dengan ukuran lebih kecil.');
 			}
 			if (!res.ok) throw new Error(body.message ?? 'Gagal mengunggah foto.');
-			toast.show(body.message ?? (stage === 'after' ? 'Foto after terunggah. Menunggu verifikasi.' : 'Foto before pembersih terunggah.'));
+			toast.show(
+				body.message ??
+					(stage === 'after'
+						? 'Foto sesudah dibersihkan berhasil diunggah. Menunggu verifikasi.'
+						: 'Foto sebelum dibersihkan berhasil diunggah.')
+			);
 			await invalidateAll();
 		} catch (err) {
 			uploadError = err instanceof Error ? err.message : 'Gagal mengunggah foto.';
@@ -349,7 +432,7 @@
 </script>
 
 <svelte:head>
-	<title>{r?.title ?? 'Detail Laporan'} — Beresin Aja</title>
+	<title>{r ? `Laporan #${r.id}` : 'Detail Laporan'} - Beresin Aja</title>
 </svelte:head>
 
 {#if data.notFound || !v || !r || !cfg}
@@ -357,541 +440,474 @@
 		<a href="/laporan" class="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-muted">
 			<ChevronLeft size={18} /> Kembali ke daftar
 		</a>
-		<div class="rounded-3xl border border-line bg-white p-6 text-center shadow-card">
-			<p class="font-extrabold text-ink">Laporan tidak ditemukan</p>
-			<p class="mt-1 text-sm text-muted">Mungkin laporan sudah dihapus atau tautannya salah.</p>
-		</div>
+		<EmptyState title="Laporan tidak ditemukan" description="Mungkin laporan sudah dihapus atau tautannya salah.">
+			{#snippet icon()}<FileText size={22} />{/snippet}
+			{#snippet action()}<Button href="/laporan" variant="secondary">Kembali ke daftar</Button>{/snippet}
+		</EmptyState>
 	</section>
 {:else}
-	<section class="px-5 pt-5">
-		<a href="/laporan" class="mb-4 inline-flex items-center gap-2 text-sm font-semibold text-muted">
+	<section class="space-y-4 px-5 pt-5 pb-10">
+		<a href="/laporan" class="inline-flex items-center gap-2 text-sm font-semibold text-muted">
 			<ChevronLeft size={18} /> Kembali ke daftar
 		</a>
 
-		<div class="flex items-start justify-between gap-3">
-			<div class="min-w-0">
-				<div class="flex flex-wrap items-center gap-2">
-					<StatusBadge status={r.status} autoVerified={r.autoVerified} />
-					<span class="text-xs font-medium text-muted">#RPT-{r.id}</span>
-					{#if r.needsManualBracket}
-						<Chip tone="amber">Bracket manual</Chip>
-					{/if}
-				</div>
-				<h2 class="mt-2 text-2xl leading-tight font-extrabold text-ink">{r.title}</h2>
-				<p class="mt-2 text-sm text-muted">
-					{r.placeLabel ?? 'Tanpa patokan lokasi'}
-					{#if v.distanceM != null}
-						· {formatDistance(v.distanceM)} dari kamu
-					{/if}
-					· {timeAgo(r.createdAt)}
-				</p>
-			</div>
-		</div>
+		<PageHeader title="Laporan #{r.id}" subtitle={r.title}>
+			{#snippet actions()}
+				<StatusBadge status={r.status} autoVerified={r.autoVerified} />
+			{/snippet}
+		</PageHeader>
 
-		{#if form?.message}
-			<div class="mt-4 rounded-2xl border px-4 py-3 text-sm font-semibold {form?.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-700'}">
+		{#if form?.message && !form?.ok}
+			<div class="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
 				{form.message}
 			</div>
 		{/if}
 
-		{#if r.relationType === 'duplicate' && r.duplicateOfId}
-			<div class="mt-4 flex items-start gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-xs text-amber-800">
-				<Info size={16} class="mt-0.5 shrink-0" />
-				<p>
-					Laporan ini terdeteksi <b>duplikat</b> dari laporan utama
-					<a class="font-bold underline" href={`/laporan/${r.duplicateOfId}`}>#{r.duplicateOfId}</a>.
-					Poin pelapor hanya berlaku untuk laporan utama.
-				</p>
-			</div>
-		{/if}
-		{#if r.relationType === 'recurrence' && r.relatedReportId}
-			<div class="mt-4 flex items-start gap-2 rounded-2xl bg-surface px-4 py-3 text-xs text-[#52625b]">
-				<Info size={16} class="mt-0.5 shrink-0" />
-				<p>
-					Sampah muncul lagi di titik yang sama (recurrence dari
-					<a class="font-bold text-brand-700 underline" href={`/laporan/${r.relatedReportId}`}>laporan #{r.relatedReportId}</a>).
-					Ini sinyal hotspot, bukan sanksi.
-				</p>
-			</div>
-		{/if}
+		<Segment items={TABS} bind:value={tab} />
 
-		<!-- Photo hero -->
-		<div class="mt-4 overflow-hidden rounded-3xl border border-line bg-white shadow-card">
-			{#if heroPhoto}
-				<div
-					class="relative h-56 touch-pan-y bg-cover bg-center select-none"
-					style={`background-image:url('${heroPhoto}')`}
-					role="img"
-					aria-label="Foto laporan"
-					onpointerdown={onHeroPointerDown}
-					onpointerup={onHeroPointerUp}
-					onpointercancel={() => { swipeStartX = null; swipeStartY = null; }}
-				>
-					<div class="absolute top-3 left-3 flex gap-2">
-						<span class="rounded-full border border-white/70 bg-white/80 px-3 py-1.5 text-[11px] font-bold text-ink backdrop-blur">
-							{heroStageLabel}
-						</span>
+		{#if tab === 'ringkasan'}
+			<div class="space-y-4">
+				{#if r.relationType === 'duplicate' && r.duplicateOfId}
+					<div class="flex items-start gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-xs text-amber-800">
+						<Info size={16} class="mt-0.5 shrink-0" />
+						<p>
+							Laporan ini duplikat dari laporan utama
+							<a class="font-bold underline" href={`/laporan/${r.duplicateOfId}`}>Laporan #{r.duplicateOfId}</a>.
+							Poin pelapor hanya berlaku untuk laporan utama.
+						</p>
 					</div>
-					<div class="absolute right-3 bottom-3 rounded-full border border-white/70 bg-white/80 px-3 py-1.5 text-[11px] font-bold text-ink backdrop-blur tabular-nums">
-						{safeIndex + 1} / {allPhotos.length || 1}
+				{/if}
+				{#if r.relationType === 'recurrence' && r.relatedReportId}
+					<div class="flex items-start gap-2 rounded-2xl bg-surface px-4 py-3 text-xs text-[#52625b]">
+						<Info size={16} class="mt-0.5 shrink-0" />
+						<p>
+							Sampah muncul lagi di titik yang sama, berulang dari
+							<a class="font-bold text-brand-700 underline" href={`/laporan/${r.relatedReportId}`}>Laporan #{r.relatedReportId}</a>.
+							Ini tanda lokasi rawan sampah, bukan sanksi.
+						</p>
 					</div>
-					{#if allPhotos.length > 1}
-						<button
-							type="button"
-							onclick={() => goPhoto(safeIndex - 1)}
-							class="absolute top-1/2 left-2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/50 bg-black/40 text-white shadow-card backdrop-blur"
-							aria-label="Foto sebelumnya"
+				{/if}
+
+				<!-- Tenggat -->
+				<Card>
+					<div class="flex flex-wrap items-center justify-between gap-3 p-4">
+						<p class="text-sm font-bold text-ink">Tenggat</p>
+						{#if deadline}
+							<DeadlineChip
+								{deadline}
+								label={deadlineLabel}
+								consequence={deadlineConsequence}
+								expiredMode="processing"
+								{serverNow}
+							/>
+						{:else}
+							<p class="text-xs text-muted">Tidak ada tenggat yang berlaku.</p>
+						{/if}
+					</div>
+				</Card>
+
+				<!-- Lokasi -->
+				<Card>
+					<div class="p-4">
+						<h3 class="font-bold text-ink">Lokasi</h3>
+						<p class="mt-1 text-sm text-[#52625b]">{r.placeLabel ?? 'Tanpa patokan lokasi'}</p>
+						{#if v.distanceM != null}
+							<p class="mt-1 text-sm text-muted">
+								Jarak kamu ke titik laporan:
+								<span class="font-semibold text-ink">{formatDistance(v.distanceM)}</span>
+							</p>
+						{/if}
+						<div class="relative mt-3">
+							<MapView pins={mapPins} height="144px" center={{ lat: r.lat, lng: r.lng }} zoom={16} />
+							<div class="pointer-events-none absolute right-3 bottom-3 rounded-lg border border-white/70 bg-white/80 px-2.5 py-1.5 text-[10px] font-semibold text-ink backdrop-blur tabular-nums">
+								{r.lat.toFixed(5)}, {r.lng.toFixed(5)}
+							</div>
+						</div>
+						<a
+							href={`https://www.google.com/maps?q=${r.lat},${r.lng}`}
+							target="_blank"
+							rel="noopener noreferrer"
+							class="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 py-3 text-sm font-bold text-ink hover:bg-surface"
 						>
-							<ChevronLeft size={18} />
-						</button>
-						<button
-							type="button"
-							onclick={() => goPhoto(safeIndex + 1)}
-							class="absolute top-1/2 right-2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/50 bg-black/40 text-white shadow-card backdrop-blur"
-							aria-label="Foto berikutnya"
-						>
-							<ChevronRight size={18} />
-						</button>
-					{/if}
+							<MapPin size={18} /> Buka Navigasi
+						</a>
+					</div>
+				</Card>
+
+				<!-- Deskripsi -->
+				<Card>
+					<div class="p-4">
+						<h3 class="font-bold text-ink">Deskripsi</h3>
+						<p class="mt-2 text-sm leading-relaxed text-[#52625b]">
+							{r.description || 'Pelapor tidak menambahkan deskripsi.'}
+						</p>
+						<div class="mt-4 flex items-center gap-2">
+							<div class="flex h-7 w-7 items-center justify-center rounded-full bg-amber-100 text-[10px] font-bold text-amber-800">
+								{reporterInitials}
+							</div>
+							<div>
+								<p class="text-sm font-semibold text-ink">{v.reporter?.name ?? v.reporterName}</p>
+								<p class="text-xs text-muted">Pelapor</p>
+							</div>
+							{#if isReporter}
+								<Chip tone="brand">Milikmu</Chip>
+							{/if}
+						</div>
+						{#if v.reporter?.reputation != null}
+							<p class="mt-2 text-xs text-muted">Reputasi: {v.reporter.reputation}</p>
+						{/if}
+						<p class="mt-1 text-xs text-muted">Dibuat {formatDateTime(r.createdAt)}</p>
+					</div>
+				</Card>
+
+				<!-- Tingkat volume -->
+				<Card>
+					<div class="p-4">
+						<h3 class="font-bold text-ink">Tingkat volume</h3>
+						<div class="mt-3 space-y-2 text-sm">
+							<div class="flex items-center justify-between">
+								<span class="text-muted">Estimasi awal</span>
+								<span class="font-semibold text-ink">{volumeEstimateLabel}</span>
+							</div>
+							<p class="text-xs text-muted">{volumeEstimateNote}</p>
+							{#if r.bracketFinal}
+								<div class="flex items-center justify-between">
+									<span class="text-muted">Tingkat volume akhir</span>
+									<span class="font-semibold text-violet-700">{volumeLevelLabel(r.bracketFinal)}</span>
+								</div>
+							{/if}
+						</div>
+					</div>
+				</Card>
+
+				<!-- Poin -->
+				<Card>
+					<div class="p-4">
+						<h3 class="font-bold text-ink">Poin</h3>
+						<div class="mt-3 space-y-1.5 text-sm">
+							<p>
+								<span class="font-semibold text-ink">Pelapor:</span>
+								<span class="text-brand-700">{formatSignedPoints(cfg.pointReporter)} poin</span>
+							</p>
+							<p>
+								<span class="font-semibold text-ink">Pembersih:</span>
+								<span class="text-brand-700">
+									{cleanerPointsPreview != null
+										? `${formatSignedPoints(cleanerPointsPreview)} poin`
+										: 'menunggu tingkat volume akhir'}
+								</span>
+							</p>
+							<p>
+								<span class="font-semibold text-ink">Verifikator:</span>
+								<span class="text-brand-700">
+									{formatSignedPoints(cfg.pointVerifier)} poin (masuk setelah laporan selesai)
+								</span>
+							</p>
+						</div>
+						<p class="mt-3 text-xs text-muted">Poin cair setelah laporan selesai.</p>
+						<p class="mt-1 text-xs font-semibold text-ink">{pointStateText}</p>
+					</div>
+				</Card>
+			</div>
+		{:else if tab === 'kronologi'}
+			<Card>
+				<div class="p-5">
+					<h3 class="font-bold text-ink">Kronologi</h3>
+					<div class="mt-4">
+						<Timeline>
+							{#each timeline as item, i (i)}
+								<TimelineItem title={item.title} meta={item.time} done={item.done}>
+									{#each item.lines as line, j (j)}
+										<p class="text-xs text-muted">{line}</p>
+									{/each}
+								</TimelineItem>
+							{/each}
+						</Timeline>
+					</div>
 				</div>
+			</Card>
+		{:else if tab === 'foto'}
+			{#if allPhotos.length === 0}
+				<EmptyState title="Belum ada foto" description="Foto laporan akan tampil di sini.">
+					{#snippet icon()}<FileText size={22} />{/snippet}
+				</EmptyState>
 			{:else}
-				<div class="flex h-40 flex-col items-center justify-center gap-2 bg-surface text-xs font-semibold text-muted">
-					<FileText size={22} /> Belum ada foto
-				</div>
-			{/if}
-			{#if allPhotos.length > 1}
-				<div class="flex gap-2 overflow-x-auto p-3">
-					{#each allPhotos as p, i (p.id)}
-						<button
-							type="button"
-							onclick={() => (photoIndex = i)}
-							class="h-16 w-16 shrink-0 rounded-xl border-2 bg-cover bg-center {i === safeIndex
-								? 'border-brand-500'
-								: 'border-line'}"
-							style={p.url ? `background-image:url('${p.url}')` : ''}
-							title={STAGE_LABELS[p.stage] ?? p.stage}
-							aria-label={`Lihat foto ${i + 1} (${STAGE_LABELS[p.stage] ?? p.stage})`}
-						></button>
+				<div class="space-y-4">
+					{#each PHOTO_STAGE_KEYS as stage (stage)}
+						{@const photos =
+							stage === 'before_reporter' ? beforeReporter : stage === 'before_cleaner' ? beforeCleaner : afterPhotos}
+						<Card>
+							<div class="p-4">
+								<p class="text-sm font-bold text-ink">{photoStageLabel(stage)}</p>
+								{#if photos.length === 0}
+									<p class="mt-2 text-xs text-muted">Belum ada foto.</p>
+								{:else}
+									<div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+										{#each photos as p (p.id)}
+											{#if p.url}
+												<button type="button" class="cursor-zoom-in" onclick={() => (lightboxSrc = p.url)}>
+													<img
+														src={p.url}
+														alt={photoStageLabel(stage)}
+														class="aspect-square w-full rounded-xl border border-line object-cover"
+													/>
+												</button>
+											{:else}
+												<div class="flex aspect-square items-center justify-center rounded-xl border border-dashed border-line bg-surface text-[11px] text-muted">
+													Tidak ada gambar
+												</div>
+											{/if}
+										{/each}
+									</div>
+								{/if}
+							</div>
+						</Card>
 					{/each}
 				</div>
 			{/if}
-		</div>
-
-		<!-- AI + poin cards -->
-		<div class="mt-4 grid grid-cols-2 gap-3">
-			<div class="rounded-3xl border border-line bg-white p-4 shadow-card">
-				<p class="text-[11px] font-bold tracking-wide text-muted uppercase">Estimasi AI</p>
-				<p class="mt-1 text-lg font-extrabold text-ink">
-					{#if r.bracketAi}
-						{bracketLabel(r.bracketAi)}
-					{:else if r.needsManualBracket}
-						Manual
-					{:else}
-						-
-					{/if}
-				</p>
-				<p class="mt-1 text-xs text-muted">
-					{#if r.confidence != null}
-						Confidence {Math.round(r.confidence * 100)}%
-					{:else if r.needsManualBracket}
-						Petugas menentukan saat triase
-					{:else}
-						Menunggu hasil AI
-					{/if}
-				</p>
-				<p class="mt-2 text-[11px] font-semibold text-violet-700">
-					{r.bracketFinal
-						? `Bracket final: ${bracketLabel(r.bracketFinal)}`
-						: 'Bracket final oleh verifikator'}
-				</p>
-			</div>
-			<div class="rounded-3xl border border-line bg-white p-4 shadow-card">
-				<p class="text-[11px] font-bold tracking-wide text-muted uppercase">Poin pembersih</p>
-				<p class="mt-1 text-lg font-extrabold text-brand-700">
-					{cleanerPointsPreview != null ? `+${cleanerPointsPreview}` : '-'}
-				</p>
-				<p class="mt-1 text-xs text-muted">
-					Pelapor +{cfg.pointReporter} · Verifikator +{cfg.pointVerifier}
-				</p>
-				<p class="mt-2 text-[11px] font-semibold {r.status === 'verified_clean' ? 'text-brand-700' : 'text-amber-700'}">
-					{r.status === 'verified_clean'
-						? r.autoVerified
-							? 'Cair sebagian (auto-verify) — sisa menunggu audit'
-							: 'Poin sudah cair'
-						: 'Pending sampai verified clean'}
-				</p>
-			</div>
-		</div>
-
-		<!-- Description -->
-		<div class="mt-4 rounded-3xl border border-line bg-white p-4 shadow-card">
-			<h3 class="font-bold text-ink">Deskripsi</h3>
-			<p class="mt-2 text-sm leading-relaxed text-[#52625b]">
-				{r.description || 'Pelapor tidak menambahkan deskripsi.'}
-			</p>
-			<div class="mt-4 flex flex-wrap items-center gap-3 text-xs text-muted">
-				<div class="flex items-center gap-2">
-					<div class="flex h-7 w-7 items-center justify-center rounded-full bg-amber-100 text-[10px] font-bold text-amber-800">
-						{v.reporter?.name
-							?.split(/\s+/)
-							.map((w: string) => w[0])
-							.slice(0, 2)
-							.join('')
-							.toUpperCase() ?? '?'}
-					</div>
-					<span>{v.reporter?.name ?? v.reporterName} · Pelapor</span>
-				</div>
-				{#if v.reporter?.reputation != null}
-					<span>•</span>
-					<span>Reputasi {v.reporter.reputation}</span>
-				{/if}
-				{#if isReporter}
-					<Chip tone="brand">Milikmu</Chip>
-				{/if}
-			</div>
-		</div>
-
-		<!-- Lokasi & radius -->
-		<div class="mt-4 rounded-3xl border border-line bg-white p-4 shadow-card">
-			<div class="flex items-center justify-between gap-3">
-				<h3 class="font-bold text-ink">Lokasi &amp; radius</h3>
-				<span class="rounded-lg bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700">Dalam Banten</span>
-			</div>
-			<div class="relative mt-3">
-				<MapView pins={mapPins} height="144px" center={{ lat: r.lat, lng: r.lng }} zoom={16} />
-				<div class="pointer-events-none absolute right-3 bottom-3 rounded-lg border border-white/70 bg-white/80 px-2.5 py-1.5 text-[10px] font-semibold text-ink backdrop-blur tabular-nums">
-					{r.lat.toFixed(5)}, {r.lng.toFixed(5)}
-				</div>
-			</div>
-			<div class="mt-3 space-y-2 text-sm">
-				{#if v.distanceM != null}
-					<div class="flex items-center justify-between">
-						<span class="text-muted">Jarak kamu ke titik laporan</span>
-						<span class="font-semibold text-ink">{formatDistance(v.distanceM)}</span>
-					</div>
-				{/if}
-				<div class="flex items-center justify-between">
-					<span class="text-muted">Radius validasi foto</span>
-					<span class="font-semibold text-ink">≤ {cfg.photoRadiusM} m</span>
-				</div>
-				<div class="flex items-center justify-between">
-					<span class="text-muted">Check-in verifikator</span>
-					<span class="font-semibold text-ink">≤ {cfg.verifierCheckinRadiusM} m</span>
-				</div>
-			</div>
-			<a
-				href={`https://www.google.com/maps?q=${r.lat},${r.lng}`}
-				target="_blank"
-				rel="noopener noreferrer"
-				class="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 py-3 text-sm font-bold text-ink hover:bg-surface"
-			>
-				<MapPin size={18} /> Buka Navigasi
-			</a>
-		</div>
-
-		<!-- Timeline -->
-		<div class="mt-4 rounded-3xl border border-line bg-white p-4 shadow-card">
-			<h3 class="font-bold text-ink">Status &amp; timeline</h3>
-			<div class="mt-4 space-y-4">
-				{#each timeline as item, i (i)}
-					<div class="relative flex gap-3">
-						<div class="flex flex-col items-center">
-							<span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full {item.done ? 'bg-brand-600 text-white' : 'border border-[#dbe7e1] bg-[#e9efec] text-xs font-bold text-muted'}">
-								{#if item.done}
-									<Check size={14} />
+		{:else}
+			<div class="space-y-4">
+				<Card>
+					<div class="space-y-3 p-5">
+						<h3 class="font-bold text-ink">Aksi</h3>
+						<p class="text-sm text-[#52625b]">
+							{#if r.status === 'reported'}
+								Laporan menunggu triase petugas. Kamu belum bisa mengklaim laporan ini.
+							{:else if r.status === 'valid' && canClaim}
+								Kamu bisa mengklaim laporan ini untuk dibersihkan.
+							{:else if r.status === 'valid' && isReporter}
+								Ini laporan milikmu. Kamu tidak bisa mengklaim laporan sendiri.
+							{:else if r.status === 'valid'}
+								Laporan ini belum bisa diklaim, misalnya karena duplikat non-utama.
+							{:else if r.status === 'claimed'}
+								{#if isCleaner}
+									Kamu memegang klaim laporan ini. Unggah foto sebelum dibersihkan di lokasi, lalu
+									bersihkan dan unggah foto sesudahnya.
 								{:else}
-									{i + 1}
+									Sudah diklaim {v.claimedByUser?.name ?? 'pembersih lain'}. Cari laporan lain yang
+									bisa dikerjakan.
 								{/if}
-							</span>
-							{#if i < timeline.length - 1}
-								<span class="mt-1 w-0.5 flex-1 bg-line"></span>
+							{:else if r.status === 'cleaned' || r.status === 'overdue_verification'}
+								{#if canVerify}
+									Laporan sudah dibersihkan. Lakukan check-in GPS di lokasi, lalu nyatakan bersih atau
+									tolak bukti.
+								{:else}
+									Menunggu verifikasi.
+								{/if}
+								{#if r.status === 'overdue_verification'}Masuk antrean prioritas petugas.{/if}
+							{:else if r.status === 'verified_clean'}
+								Laporan sudah selesai. Tidak ada aksi lanjutan.
+							{:else if r.status === 'invalid'}
+								Laporan dinyatakan tidak sah oleh petugas.
+							{:else if r.status === 'expired'}
+								Laporan kedaluwarsa karena tidak ada aktivitas.
+							{/if}
+						</p>
+
+						{#if r.status === 'valid' && canClaim}
+							<form method="POST" action="?/claim" use:enhance={enhanceClaim} bind:this={claimFormEl}>
+								<Button type="submit" full><Hand size={18} /> Klaim Laporan</Button>
+							</form>
+							<p class="text-center text-xs text-muted">
+								Klaim berlaku untuk satu orang, dengan batas waktu {cfg.claimTimeoutHours} jam.
+							</p>
+						{:else if isClaiming}
+							{#if !hasBeforeCleaner}
+								<Button full disabled={uploading} onclick={() => (cameraStage = 'before_cleaner')}>
+									<Upload size={18} />
+									{uploading ? 'Mengunggah…' : 'Ambil Foto Sebelum Dibersihkan'}
+								</Button>
+								<p class="text-center text-xs text-muted">
+									Unggah foto kondisi sampah saat tiba di lokasi.
+								</p>
+							{:else if !hasAfter}
+								<Button full disabled={uploading} onclick={() => (cameraStage = 'after')}>
+									<Upload size={18} />
+									{uploading ? 'Mengunggah…' : 'Ambil Foto Sesudah Dibersihkan'}
+								</Button>
+								<Button
+									full
+									variant="secondary"
+									disabled={uploading}
+									onclick={() => (cameraStage = 'before_cleaner')}
+								>
+									Tambah Foto Sebelum Dibersihkan
+								</Button>
+								<p class="text-center text-xs text-muted">
+									Setelah foto sesudah dibersihkan diunggah, laporan menunggu verifikasi.
+								</p>
+							{:else}
+								<p class="text-center text-xs text-muted">
+									Foto sebelum dan sesudah dibersihkan sudah diunggah. Menunggu verifikasi.
+								</p>
+							{/if}
+							{#if !hasBeforeCleaner || !hasAfter}
+								<p class="text-center text-xs text-muted">
+									Ambil lewat kamera saat di lokasi. Maksimal {cfg.photoRadiusM} meter dari titik laporan.
+								</p>
+							{/if}
+							{#if uploadError}
+								<p class="rounded-xl bg-rose-50 px-3 py-2 text-center text-xs font-semibold text-rose-700">
+									{uploadError}
+								</p>
+							{/if}
+						{:else if canVerify}
+							<Button full onclick={openVerify}><ShieldCheck size={18} /> Verifikasi Kebersihan</Button>
+						{:else if r.status === 'cleaned' || r.status === 'overdue_verification'}
+							<button
+								type="button"
+								disabled
+								class="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-2xl border border-line bg-white px-5 py-3.5 text-sm font-bold text-muted opacity-80"
+							>
+								<ShieldCheck size={18} /> Nyatakan Bersih
+							</button>
+							<p class="text-center text-xs text-muted">{verifyBlockReason || 'Menunggu verifikasi.'}</p>
+						{:else if r.status === 'reported'}
+							<button
+								type="button"
+								disabled
+								class="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-2xl border border-line bg-white px-5 py-3.5 text-sm font-bold text-muted opacity-80"
+							>
+								<Clock size={18} /> Menunggu triase petugas
+							</button>
+						{:else if r.status === 'verified_clean'}
+							<button
+								type="button"
+								disabled
+								class="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-2xl border border-line bg-white px-5 py-3.5 text-sm font-bold text-brand-700 opacity-90"
+							>
+								<Check size={18} /> Laporan Selesai
+							</button>
+						{/if}
+
+						{#if r.status === 'valid' && !isReporter && !canClaim}
+							<p class="text-center text-[11px] text-muted">
+								Laporan duplikat non-utama tidak bisa diklaim.
+							</p>
+						{/if}
+						<p class="text-center text-[11px] text-muted">
+							Pelapor, pembersih, dan verifikator harus orang yang berbeda. Petugas dikecualikan.
+						</p>
+					</div>
+				</Card>
+
+				<!-- Konfirmasi klaim -->
+				<ConfirmDialog
+					open={claimConfirmOpen}
+					title="Klaim laporan ini?"
+					consequence={claimConsequence}
+					confirmLabel="Klaim Laporan"
+					tone="primary"
+					onconfirm={confirmClaim}
+					onclose={() => (claimConfirmOpen = false)}
+				/>
+
+				<!-- Konfirmasi tolak bukti -->
+				<ConfirmDialog
+					open={rejectConfirmOpen}
+					title="Tolak bukti ini?"
+					consequence="Poin pembersih dibatalkan dan reputasinya turun. Laporan kembali terbuka untuk diklaim ulang."
+					confirmLabel="Tolak Bukti"
+					onconfirm={confirmReject}
+					onclose={() => (rejectConfirmOpen = false)}
+				/>
+
+				<!-- Verifikasi kebersihan -->
+				<Modal open={verifyOpen} title="Verifikasi kebersihan" onclose={() => (verifyOpen = false)}>
+					<p class="mt-2 text-sm leading-relaxed text-muted">
+						Pastikan kamu berada di lokasi, bukan pelapor atau pembersih, dan lokasi sudah
+						benar-benar bersih.
+					</p>
+					<div class="mt-4 space-y-2 text-sm">
+						<div class="flex items-center justify-between border-b border-[#edf2ef] py-2">
+							<span class="text-muted">Check-in GPS</span>
+							{#if verifyLocating}
+								<span class="font-semibold text-muted">Mengambil lokasi…</span>
+							{:else if verifyPoint && !verifyLocError}
+								<span class="font-semibold text-brand-700">Sudah di lokasi</span>
+							{:else}
+								<span class="max-w-[60%] text-right font-semibold text-rose-600">
+									{verifyLocError ?? 'Belum check-in'}
+								</span>
 							{/if}
 						</div>
-						<div class="min-w-0 pb-1">
-							<p class="text-sm font-semibold {item.done ? 'text-ink' : 'text-muted'}">{item.title}</p>
-							<p class="mt-0.5 text-xs text-muted">{item.meta}</p>
+						<div class="flex items-center justify-between py-2">
+							<span class="text-muted">Reputasi kamu</span>
+							<span class="font-semibold text-ink">
+								{v.viewer.reputation} (minimal {cfg.verifierMinReputation})
+							</span>
 						</div>
 					</div>
-				{/each}
-			</div>
-		</div>
 
-		<!-- Before / After -->
-		<div class="mt-4 rounded-3xl border border-line bg-white p-4 shadow-card">
-			<div class="flex items-center justify-between gap-3">
-				<h3 class="font-bold text-ink">Before / After</h3>
-				<span class="text-[11px] font-semibold text-muted">After wajib kamera in-app</span>
-			</div>
-			<div class="mt-4 grid grid-cols-2 gap-3">
-				<div>
-					<p class="mb-2 text-xs font-semibold text-muted">Before (Pelapor)</p>
-					{#if beforeReporter[0]?.url}
-						<div class="aspect-[4/5] rounded-2xl border border-line bg-cover bg-center" style={`background-image:url('${beforeReporter[0].url}')`} role="img" aria-label="Foto before pelapor"></div>
-					{:else}
-						<div class="flex aspect-[4/5] flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-[#cfe0d7] bg-[#f4faf7] p-3 text-center text-[11px] text-muted">
-							Belum ada foto pelapor
+					<form
+						method="POST"
+						action="?/verify"
+						use:enhance={enhanceVerify}
+						bind:this={verifyFormEl}
+						class="mt-4 space-y-4"
+					>
+						<input type="hidden" name="checkinLat" value={verifyPoint?.lat ?? ''} />
+						<input type="hidden" name="checkinLng" value={verifyPoint?.lng ?? ''} />
+						<div>
+							<Field label="Tingkat volume akhir">
+								<select bind:value={bracketFinal} name="bracketFinal">
+									<option value="ringan">Ringan</option>
+									<option value="sedang">Sedang</option>
+									<option value="berat">Berat</option>
+								</select>
+							</Field>
+							<p class="mt-1 text-[11px] text-muted">{bracketHelp}</p>
 						</div>
-					{/if}
-				</div>
-				<div>
-					<p class="mb-2 text-xs font-semibold text-muted">Before (Pembersih)</p>
-					{#if beforeCleaner[0]?.url}
-						<div class="aspect-[4/5] rounded-2xl border border-line bg-cover bg-center" style={`background-image:url('${beforeCleaner[0].url}')`} role="img" aria-label="Foto before pembersih"></div>
-					{:else}
-						<div class="flex aspect-[4/5] flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-[#cfe0d7] bg-[#f4faf7] p-3 text-center text-[11px] text-muted">
-							Belum ada bukti before pembersih
+						<Field label="Catatan (opsional)">
+							<textarea
+								bind:value={verifyNote}
+								name="note"
+								maxlength="500"
+								class="min-h-[72px]"
+								placeholder="Contoh: lokasi sudah bersih, dicek jam 10.30"
+							></textarea>
+						</Field>
+						<div class="space-y-3">
+							<button
+								type="submit"
+								name="result"
+								value="clean"
+								disabled={!verifyPoint || !!verifyLocError || verifyLocating}
+								class="inline-flex w-full max-w-full min-w-0 items-center justify-center gap-2 rounded-2xl bg-brand-600 px-5 py-3.5 text-sm leading-snug font-bold text-white shadow-soft transition-colors hover:bg-brand-700 disabled:pointer-events-none disabled:opacity-50"
+							>
+								Nyatakan Bersih
+							</button>
+							<button
+								type="submit"
+								name="result"
+								value="rejected_after"
+								disabled={!verifyPoint || !!verifyLocError || verifyLocating}
+								class="inline-flex w-full max-w-full min-w-0 items-center justify-center gap-2 rounded-2xl border border-rose-200 bg-white px-5 py-3.5 text-sm leading-snug font-bold text-rose-600 transition-colors hover:bg-rose-50 disabled:pointer-events-none disabled:opacity-50"
+							>
+								Tolak Bukti
+							</button>
+							<Button type="button" full variant="secondary" onclick={() => (verifyOpen = false)}>
+								Batal
+							</Button>
 						</div>
-					{/if}
-				</div>
-				<div class="col-span-2">
-					<p class="mb-2 text-xs font-semibold text-muted">After</p>
-					{#if afterPhotos[0]?.url}
-						<div class="aspect-[16/9] rounded-2xl border border-line bg-cover bg-center" style={`background-image:url('${afterPhotos[0].url}')`} role="img" aria-label="Foto after"></div>
-					{:else}
-						<div class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#cfe0d7] bg-[#f4faf7] p-5 text-center">
-							<div class="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-white text-muted">
-								<Upload size={18} />
-							</div>
-							<p class="text-xs font-semibold text-[#52625b]">Belum ada bukti bersih</p>
-							<p class="text-[11px] text-muted">Ambil foto saat berada di lokasi (≤ {cfg.photoRadiusM} m)</p>
-						</div>
-					{/if}
-				</div>
-			</div>
-		</div>
+					</form>
+				</Modal>
 
-		<!-- AKSI -->
-		<div class="mt-4 space-y-3 pb-2">
-			<div class="rounded-3xl border border-brand-100 bg-brand-50/60 p-4">
-				<p class="font-bold text-ink">Aksi tersedia</p>
-				<p class="mt-1 text-sm text-[#52625b]">
-					{#if r.status === 'reported'}
-						Laporan menunggu triage petugas. Kamu belum bisa klaim sekarang.
-						{#if r.slaDeadline} Batas SLA triage: {formatDateTime(r.slaDeadline)}.{/if}
-					{:else if r.status === 'valid' && canClaim}
-						Kamu bisa klaim laporan ini untuk dibersihkan. Klaim eksklusif + batas waktu {cfg.claimTimeoutHours} jam.
-					{:else if r.status === 'valid' && isReporter}
-						Ini laporan milikmu — kamu tidak bisa mengklaim laporan sendiri.
-					{:else if r.status === 'valid'}
-						Laporan ini belum bisa diklaim (mis. duplikat non-utama).
-					{:else if r.status === 'claimed'}
-						{#if isCleaner}
-							Laporan ini kamu klaim. Unggah foto <b>before pembersih</b> di lokasi, lalu bersihkan dan unggah foto <b>after</b>.
-						{:else}
-							Sudah di-claim oleh {v.claimedByUser?.name ?? 'pembersih lain'} — cari laporan lain.
-						{/if}
-					{:else if r.status === 'cleaned' || r.status === 'overdue_verification'}
-						{#if canVerify}
-							Laporan sudah dibersihkan. Check-in GPS (≤ {cfg.verifierCheckinRadiusM} m) lalu nyatakan bersih atau tolak bukti after.
-						{:else}
-							{verifyBlockReason || 'Menunggu verifikasi.'}
-							{#if r.status === 'overdue_verification'} Masuk antrian prioritas petugas.{/if}
-						{/if}
-					{:else if r.status === 'verified_clean'}
-						Laporan sudah selesai dan poin sudah cair. Tidak ada aksi lanjutan.
-					{:else if r.status === 'invalid'}
-						Laporan tidak valid (diputuskan petugas). Poin pelapor dibatalkan.
-					{:else if r.status === 'expired'}
-						Laporan kedaluwarsa tanpa aktivitas.
-					{/if}
-				</p>
-			</div>
-
-			{#if r.status === 'valid' && canClaim}
-				<button
-					type="button"
-					onclick={() => (claimOpen = true)}
-					class="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 px-5 py-3.5 text-sm font-bold text-white shadow-soft hover:bg-brand-700"
-				>
-					<Hand size={18} /> Klaim &amp; Bersihkan
-				</button>
-			{:else if isClaiming}
-				{#if !hasBeforeCleaner}
-					<button
-						type="button"
-						onclick={() => (cameraStage = 'before_cleaner')}
-						disabled={uploading}
-						class="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 px-5 py-3.5 text-sm font-bold text-white shadow-soft hover:bg-brand-700 disabled:opacity-60"
-					>
-						<Upload size={18} /> {uploading ? 'Mengunggah…' : 'Ambil Foto Before Pembersih'}
-					</button>
-					<p class="text-center text-xs text-muted">
-						Wajib kamera in-app saat tiba di lokasi (≤ {cfg.photoRadiusM} m). Batas claim:
-						<span class="font-semibold {claimRemaining != null && claimRemaining < 0 ? 'text-rose-600' : 'text-ink'}">{formatRemaining(claimRemaining)}</span>
-					</p>
-				{:else if !hasAfter}
-					<button
-						type="button"
-						onclick={() => (cameraStage = 'after')}
-						disabled={uploading}
-						class="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 px-5 py-3.5 text-sm font-bold text-white shadow-soft hover:bg-brand-700 disabled:opacity-60"
-					>
-						<Upload size={18} /> {uploading ? 'Mengunggah…' : 'Ambil Foto After (Selesai Membersihkan)'}
-					</button>
-					<button
-						type="button"
-						onclick={() => (cameraStage = 'before_cleaner')}
-						disabled={uploading}
-						class="flex w-full items-center justify-center gap-2 rounded-2xl border border-line bg-white px-5 py-3 text-sm font-bold text-ink hover:bg-surface disabled:opacity-60"
-					>
-						Tambah Foto Before Lagi
-					</button>
-					<p class="text-center text-xs text-muted">
-						After wajib kamera in-app, GPS aktif, dalam radius {cfg.photoRadiusM} m. Setelah after terunggah status menjadi CLEANED.
-					</p>
-				{:else}
-					<p class="text-center text-xs text-muted">
-						Foto before &amp; after sudah terunggah. Menunggu verifikasi — poin pembersih masih pending.
-					</p>
+				<!-- Kamera untuk foto pembersih -->
+				{#if cameraStage}
+					<CameraCapture
+						open={cameraStage != null}
+						title={photoStageLabel(cameraStage)}
+						hint={cameraStage === 'before_cleaner'
+							? 'Ambil foto kondisi sampah saat tiba di lokasi.'
+							: 'Ambil foto lokasi setelah dibersihkan.'}
+						oncapture={onCameraCapture}
+						onclose={onCameraClose}
+					/>
 				{/if}
-				{#if uploadError}
-					<p class="rounded-xl bg-rose-50 px-3 py-2 text-center text-xs font-semibold text-rose-700">{uploadError}</p>
-				{/if}
-			{:else if canVerify}
-				<button
-					type="button"
-					onclick={openVerify}
-					class="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 px-5 py-3.5 text-sm font-bold text-white shadow-soft hover:bg-brand-700"
-				>
-					<ShieldCheck size={18} /> Verifikasi Kebersihan
-				</button>
-			{:else if r.status === 'cleaned' || r.status === 'overdue_verification'}
-				<button
-					type="button"
-					disabled
-					class="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-2xl border border-line bg-white px-5 py-3.5 text-sm font-bold text-muted opacity-80"
-				>
-					<Clock size={18} /> {verifyBlockReason || 'Menunggu verifikasi'}
-				</button>
-			{:else if r.status === 'reported'}
-				<button
-					type="button"
-					disabled
-					class="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-2xl border border-line bg-white px-5 py-3.5 text-sm font-bold text-muted opacity-80"
-				>
-					<Clock size={18} /> Menunggu Triage Petugas
-				</button>
-			{:else if r.status === 'verified_clean'}
-				<button
-					type="button"
-					disabled
-					class="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-2xl border border-line bg-white px-5 py-3.5 text-sm font-bold text-brand-700 opacity-90"
-				>
-					<Check size={18} /> Laporan Selesai
-				</button>
-			{/if}
+			</div>
+		{/if}
 
-			{#if r.status === 'valid' && !isReporter && !canClaim}
-				<p class="text-center text-[11px] text-muted">Laporan duplikat non-utama tidak bisa diklaim.</p>
-			{/if}
-			<p class="text-center text-[11px] text-muted">Aturan: pelapor ≠ pembersih ≠ verifikator pada laporan yang sama (kecuali petugas).</p>
-		</div>
+		<Lightbox bind:src={lightboxSrc} />
 	</section>
-
-	<!-- Modal klaim -->
-	<Modal open={claimOpen} title="Klaim laporan ini?" onclose={() => (claimOpen = false)}>
-		<p class="mt-2 text-sm leading-relaxed text-muted">
-			Klaim bersifat eksklusif dengan batas waktu {cfg.claimTimeoutHours} jam. Setelah klaim, kamu perlu
-			mengunggah foto before pembersih (kamera in-app di lokasi), membersihkan, lalu foto after.
-		</p>
-		<div class="mt-4 space-y-2 text-sm">
-			<div class="flex items-center justify-between border-b border-[#edf2ef] py-2">
-				<span class="text-muted">Jarakmu ke lokasi</span>
-				<span class="font-semibold text-ink">{formatDistance(v.distanceM)}</span>
-			</div>
-			<div class="flex items-center justify-between border-b border-[#edf2ef] py-2">
-				<span class="text-muted">Batas waktu klaim</span>
-				<span class="font-semibold text-ink">{cfg.claimTimeoutHours} jam</span>
-			</div>
-			<div class="flex items-center justify-between py-2">
-				<span class="text-muted">Poin pembersih (pending)</span>
-				<span class="font-semibold text-brand-700">{cleanerPointsPreview != null ? `+${cleanerPointsPreview}` : 'menunggu bracket'}</span>
-			</div>
-		</div>
-		<form method="POST" action="?/claim" use:enhance={submitClaim} class="mt-5 space-y-3">
-			<Button type="submit" full>Konfirmasi Klaim</Button>
-			<Button type="button" full variant="secondary" onclick={() => (claimOpen = false)}>Batal</Button>
-		</form>
-	</Modal>
-
-	<!-- Modal verifikasi -->
-	<Modal open={verifyOpen} title="Verifikasi kebersihan" onclose={() => (verifyOpen = false)}>
-		<p class="mt-2 text-sm leading-relaxed text-muted">
-			Pastikan kamu berada di lokasi (check-in GPS), bukan pelapor/pembersih, dan lokasi benar-benar bersih.
-		</p>
-		<div class="mt-4 space-y-2 text-sm">
-			<div class="flex items-center justify-between border-b border-[#edf2ef] py-2">
-				<span class="text-muted">Check-in GPS</span>
-				{#if verifyLocating}
-					<span class="font-semibold text-muted">Mengambil lokasi…</span>
-				{:else if verifyPoint && !verifyLocError}
-					<span class="font-semibold text-brand-700">Dalam radius {cfg.verifierCheckinRadiusM} m ✓</span>
-				{:else}
-					<span class="max-w-[60%] text-right font-semibold text-rose-600">{verifyLocError ?? 'Belum check-in'}</span>
-				{/if}
-			</div>
-			<div class="flex items-center justify-between border-b border-[#edf2ef] py-2">
-				<span class="text-muted">Reputasi kamu</span>
-				<span class="font-semibold text-ink">{v.viewer.reputation} (min. {cfg.verifierMinReputation})</span>
-			</div>
-			<div class="flex items-center justify-between py-2">
-				<span class="text-muted">Poin verifikator</span>
-				<span class="font-semibold text-brand-700">+{cfg.pointVerifier} (pending→cair)</span>
-			</div>
-		</div>
-
-		<form method="POST" action="?/verify" use:enhance={submitVerify} class="mt-4 space-y-4">
-			<input type="hidden" name="checkinLat" value={verifyPoint?.lat ?? ''} />
-			<input type="hidden" name="checkinLng" value={verifyPoint?.lng ?? ''} />
-			<div>
-				<Field label="Konfirmasi bracket final">
-					<select bind:value={bracketFinal} name="bracketFinal">
-						<option value="ringan">Ringan (+{cfg.pointCleaner.ringan})</option>
-						<option value="sedang">Sedang (+{cfg.pointCleaner.sedang})</option>
-						<option value="berat">Berat (+{cfg.pointCleaner.berat})</option>
-					</select>
-				</Field>
-				<p class="mt-1 text-[11px] text-muted">
-					Default dari bracket kandidat ({bracketLabel(r.bracketCleaner ?? r.bracketAi)}). Kenaikan maks. {cfg.bracketCapStep} tingkat di atas estimasi pelapor ({bracketLabel(r.bracketAi)}).
-				</p>
-			</div>
-			<Field label="Catatan (opsional)">
-				<textarea bind:value={verifyNote} name="note" maxlength="500" class="min-h-[72px]" placeholder="Contoh: lokasi sudah bersih, dicek jam 10.30"></textarea>
-			</Field>
-			<div class="space-y-3">
-				<button
-					type="submit"
-					name="result"
-					value="clean"
-					disabled={!verifyPoint || !!verifyLocError || verifyLocating}
-					class="inline-flex w-full max-w-full min-w-0 items-center justify-center gap-2 rounded-2xl bg-brand-600 px-5 py-3.5 text-sm leading-snug font-bold text-white shadow-soft transition-colors hover:bg-brand-700 disabled:pointer-events-none disabled:opacity-50"
-				>
-					Nyatakan Bersih (VERIFIED)
-				</button>
-				<button
-					type="submit"
-					name="result"
-					value="rejected_after"
-					disabled={!verifyPoint || !!verifyLocError || verifyLocating}
-					class="inline-flex w-full max-w-full min-w-0 items-center justify-center gap-2 rounded-2xl border border-rose-200 bg-white px-5 py-3.5 text-sm leading-snug font-bold text-rose-600 transition-colors hover:bg-rose-50 disabled:pointer-events-none disabled:opacity-50"
-				>
-					Tolak Bukti After
-				</button>
-				<Button type="button" full variant="secondary" onclick={() => (verifyOpen = false)}>Batal</Button>
-			</div>
-		</form>
-	</Modal>
-
-	<!-- Kamera in-app untuk foto pembersih -->
-	{#if cameraStage}
-		<CameraCapture
-			open={cameraStage != null}
-			title={cameraStage === 'before_cleaner' ? 'Foto Before Pembersih' : 'Foto After'}
-			hint={cameraStage === 'before_cleaner'
-				? `Ambil foto kondisi sampah saat tiba di lokasi. GPS dicatat server & wajib ≤ ${cfg.photoRadiusM} m dari titik laporan.`
-				: `Ambil foto lokasi setelah dibersihkan. Wajib kamera in-app & ≤ ${cfg.photoRadiusM} m dari titik laporan.`}
-			oncapture={onCameraCapture}
-			onclose={onCameraClose}
-		/>
-	{/if}
 {/if}

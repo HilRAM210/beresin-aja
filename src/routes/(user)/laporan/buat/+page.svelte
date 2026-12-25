@@ -10,7 +10,7 @@
 	import { toast } from '#lib/components/ui/toast.svelte';
 	import { getClientPosition } from '#lib/utils/geo';
 	import { describeActionResultError } from '#lib/utils/forms';
-	import { bracketLabel } from '#lib/utils/format';
+	import { volumeLevelLabel } from '#lib/labels';
 	import {
 		Camera,
 		ChevronLeft,
@@ -41,7 +41,7 @@
 	let title = $state('');
 	let description = $state('');
 	let placeLabel = $state('');
-	let agreed = $state(true);
+	let agreed = $state(false);
 
 	let cameraOpen = $state(false);
 	let cameraBusy = $state(false);
@@ -86,7 +86,7 @@
 				const body = await res.json();
 				areaError = body.inArea
 					? null
-					: 'Lokasi di luar wilayah operasional Banten. Laporan hanya bisa dibuat di Provinsi Banten.';
+					: 'Lokasi di luar wilayah operasional. Laporan hanya bisa dibuat di Provinsi Banten.';
 			} catch {
 				// jaringan gagal → biarkan validasi server yang memutuskan
 			}
@@ -203,7 +203,7 @@
 </script>
 
 <svelte:head>
-	<title>Buat Laporan — Beresin Aja</title>
+	<title>Buat Laporan - Beresin Aja</title>
 </svelte:head>
 
 <section class="px-5 pt-5">
@@ -220,7 +220,8 @@
 	<form method="POST" action="?/create" use:enhance={submit} enctype="multipart/form-data" class="mt-5 space-y-4 pb-2">
 		<!-- 1. FOTO -->
 		<div class="rounded-3xl border border-line bg-white p-4 shadow-card">
-			<div class="flex items-center justify-between gap-3">
+			<p class="text-xs font-bold text-brand-700">Langkah 1 dari 4: Foto</p>
+			<div class="mt-1 flex items-center justify-between gap-3">
 				<div>
 					<h3 class="font-bold text-ink">Foto sampah <span class="text-rose-500">*</span></h3>
 					<p class="mt-0.5 text-xs text-muted">Minimal 1 foto. Bisa tambah beberapa foto.</p>
@@ -232,7 +233,7 @@
 				{#each photos as p (p.key)}
 					<div class="relative aspect-square w-full overflow-hidden rounded-2xl border border-line">
 						<img src={p.url} alt={`Foto ${p.name}`} class="h-full w-full object-cover" />
-						<span class="absolute bottom-2 left-2 rounded-full bg-[rgba(20,35,27,0.65)] px-2 py-1 text-[10px] font-bold text-white">
+						<span class="absolute bottom-2 left-2 rounded-full bg-[rgba(20,35,27,0.65)] px-2 py-1 text-xs font-bold text-white">
 							Foto {photos.indexOf(p) + 1}
 						</span>
 						<button
@@ -262,16 +263,18 @@
 
 			<div class="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
 				<MapPin size={16} class="mt-0.5 shrink-0" />
-				<p>
-					Foto wajib diambil dari kamera in-app saat berada di lokasi — galeri tidak diterima, dan GPS
-					tercatat otomatis saat foto diambil. Foto bukti bersih nanti juga wajib kamera in-app (≤ {data.limits.photoRadiusM} m).
-				</p>
+				<ul class="list-disc space-y-1 pl-4">
+					<li>Ambil foto dari kamera aplikasi saat berada di lokasi. Foto dari galeri tidak diterima.</li>
+					<li>Lokasi tercatat otomatis saat foto diambil.</li>
+					<li>Foto sesudah dibersihkan juga diambil dari kamera aplikasi, maksimal {data.limits.photoRadiusM} meter dari titik laporan.</li>
+				</ul>
 			</div>
 		</div>
 
 		<!-- 2. LOKASI -->
 		<div class="rounded-3xl border border-line bg-white p-4 shadow-card">
-			<div class="flex items-center justify-between gap-3">
+			<p class="text-xs font-bold text-brand-700">Langkah 2 dari 4: Lokasi</p>
+			<div class="mt-1 flex items-center justify-between gap-3">
 				<div>
 					<h3 class="font-bold text-ink">Lokasi laporan <span class="text-rose-500">*</span></h3>
 					<p class="mt-0.5 text-xs text-muted">GPS perangkat sebagai sumber utama.</p>
@@ -287,7 +290,7 @@
 			</div>
 			<div class="mt-3 grid grid-cols-2 gap-3">
 				<div class="rounded-xl border border-line bg-surface p-3">
-					<p class="text-[10px] font-bold tracking-wide text-muted uppercase">Koordinat</p>
+					<p class="text-xs font-bold tracking-wide text-muted uppercase">Koordinat</p>
 					<p class="mt-1 text-sm font-semibold text-ink tabular-nums">
 						{#if loc.lat != null && loc.lng != null}
 							{loc.lat.toFixed(5)}, {loc.lng.toFixed(5)}
@@ -297,7 +300,7 @@
 					</p>
 				</div>
 				<div class="rounded-xl border border-line bg-surface p-3">
-					<p class="text-[10px] font-bold tracking-wide text-muted uppercase">Status area</p>
+					<p class="text-xs font-bold tracking-wide text-muted uppercase">Status area</p>
 					<p class="mt-1 text-sm font-semibold {areaError ? 'text-rose-600' : 'text-brand-700'}">
 						{#if !hasGps}
 							Menunggu GPS
@@ -322,7 +325,8 @@
 
 		<!-- 3. DETAIL -->
 		<div class="rounded-3xl border border-line bg-white p-4 shadow-card">
-			<h3 class="font-bold text-ink">Detail laporan</h3>
+			<p class="text-xs font-bold text-brand-700">Langkah 3 dari 4: Detail</p>
+			<h3 class="mt-1 font-bold text-ink">Detail laporan</h3>
 			<div class="mt-4 space-y-3">
 				<Field label="Judul singkat *">
 					<input
@@ -343,39 +347,42 @@
 			</div>
 		</div>
 
-		<!-- 4. ESTIMASI AI -->
+		<!-- 4. ESTIMASI -->
 		<div class="rounded-3xl border border-line bg-white p-4 shadow-card">
-			<div class="flex items-center justify-between gap-3">
+			<p class="text-xs font-bold text-brand-700">Langkah 4 dari 4: Estimasi</p>
+			<div class="mt-1 flex items-center justify-between gap-3">
 				<div class="flex items-center gap-2">
 					<div class="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-700">
 						<Sparkles size={18} />
 					</div>
 					<div>
-						<h3 class="font-bold text-ink">Estimasi AI</h3>
-						<p class="text-xs text-muted">Hanya estimasi, bukan penentu poin.</p>
+						<h3 class="font-bold text-ink">Estimasi Tingkat Volume</h3>
+						<p class="text-xs text-muted">Hanya estimasi awal, bukan penentu poin.</p>
 					</div>
 				</div>
-				<span class="rounded-full bg-violet-50 px-2.5 py-1 text-[11px] font-bold text-violet-700">Setelah dikirim</span>
+				<span class="rounded-full bg-violet-50 px-2.5 py-1 text-xs font-bold text-violet-700">Setelah laporan dikirim</span>
 			</div>
 			<div class="mt-4 rounded-2xl border border-line bg-surface p-4">
 				<p class="text-xs text-muted">
-					AI vision memperkirakan volume sampah (<b>ringan</b>, <b>sedang</b>, atau <b>berat</b>) dari foto yang kamu kirim. Hasilnya tampil di detail laporan sebagai estimasi awal. Poin pembersih memakai bracket final dari foto before pembersih yang dikonfirmasi verifikator.
+					Sistem memperkirakan tingkat volume sampah (Ringan, Sedang, atau Berat) dari foto yang kamu
+					kirim. Estimasi ini jadi perkiraan awal. Poin pembersih dihitung dari tingkat volume akhir
+					yang dikonfirmasi verifikator.
 				</p>
 				<div class="mt-3 grid grid-cols-3 gap-2 text-center">
 					<div class="rounded-xl bg-white p-2">
-						<p class="text-[10px] font-bold tracking-wide text-muted uppercase">{bracketLabel('ringan')}</p>
-						<p class="mt-0.5 text-sm font-extrabold text-brand-700">+{data.points.cleaner.ringan}</p>
-						<p class="text-[10px] text-muted">poin pembersih</p>
+						<p class="text-xs font-bold tracking-wide text-muted uppercase">{volumeLevelLabel('ringan')}</p>
+						<p class="mt-0.5 text-sm font-extrabold text-brand-700">{data.points.cleaner.ringan}</p>
+						<p class="text-xs text-muted">poin pembersih</p>
 					</div>
 					<div class="rounded-xl bg-white p-2">
-						<p class="text-[10px] font-bold tracking-wide text-muted uppercase">{bracketLabel('sedang')}</p>
-						<p class="mt-0.5 text-sm font-extrabold text-brand-700">+{data.points.cleaner.sedang}</p>
-						<p class="text-[10px] text-muted">poin pembersih</p>
+						<p class="text-xs font-bold tracking-wide text-muted uppercase">{volumeLevelLabel('sedang')}</p>
+						<p class="mt-0.5 text-sm font-extrabold text-brand-700">{data.points.cleaner.sedang}</p>
+						<p class="text-xs text-muted">poin pembersih</p>
 					</div>
 					<div class="rounded-xl bg-white p-2">
-						<p class="text-[10px] font-bold tracking-wide text-muted uppercase">{bracketLabel('berat')}</p>
-						<p class="mt-0.5 text-sm font-extrabold text-brand-700">+{data.points.cleaner.berat}</p>
-						<p class="text-[10px] text-muted">poin pembersih</p>
+						<p class="text-xs font-bold tracking-wide text-muted uppercase">{volumeLevelLabel('berat')}</p>
+						<p class="mt-0.5 text-sm font-extrabold text-brand-700">{data.points.cleaner.berat}</p>
+						<p class="text-xs text-muted">poin pembersih</p>
 					</div>
 				</div>
 			</div>
@@ -383,19 +390,23 @@
 
 		<!-- SUBMIT -->
 		<div class="pb-2">
-			<label class="mb-4 flex items-start gap-3 text-sm text-[#52625b]">
+			<label class="mb-1 flex items-start gap-3 text-sm text-[#52625b]">
 				<input type="checkbox" bind:checked={agreed} class="mt-1 h-4 w-4 accent-[#168a4d]" />
-				<span>Saya melaporkan sesuai kondisi sebenarnya. Poin cair hanya setelah laporan tervalidasi bersih.</span>
+				<span>Saya melaporkan sesuai kondisi sebenarnya.</span>
 			</label>
+			<p class="mb-4 pl-7 text-xs text-muted">Poin cair setelah laporan selesai.</p>
 			{#if !hasGps}
 				<p class="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
 					Tunggu GPS aktif agar titik laporan terisi dari lokasi perangkat.
 				</p>
 			{/if}
 			<Button type="submit" full disabled={!canSubmit}>
-				{submitting ? 'Mengirim laporan…' : `Kirim Laporan (+${data.points.reporter} poin pending)`}
+				{submitting ? 'Mengirim laporan…' : 'Kirim Laporan'}
 			</Button>
-			<p class="mt-3 text-center text-[11px] text-muted">Laporan hanya untuk wilayah operasional Banten.</p>
+			<p class="mt-2 text-center text-xs text-muted">
+				Kamu akan mendapat {data.points.reporter} poin setelah laporan selesai.
+			</p>
+			<p class="mt-1 text-center text-xs text-muted">Laporan hanya untuk wilayah operasional Banten.</p>
 		</div>
 	</form>
 </section>
@@ -404,7 +415,7 @@
 	<CameraCapture
 		open={cameraOpen}
 		title="Foto sampah"
-		hint="Ambil foto kondisi sampah dari kamera in-app. GPS dicatat saat foto ditambahkan."
+		hint="Ambil foto kondisi sampah dari kamera aplikasi. Lokasi tercatat otomatis saat foto diambil."
 		oncapture={onCameraCapture}
 		onclose={() => (cameraOpen = false)}
 	/>
@@ -416,33 +427,37 @@
 			<div class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
 				<Check size={28} />
 			</div>
-			<h3 class="mt-4 text-xl font-extrabold text-ink">Laporan #{success.reportId} terkirim</h3>
-			<p class="mt-2 text-sm leading-relaxed text-muted">
-				Laporan masuk sebagai <b>REPORTED</b> dan menunggu triage petugas.
-				{#if success.duplicateOfId}
-					Laporan ini terdeteksi duplikat dari laporan utama — poin pelapor hanya untuk pelapor utama.
-				{:else if success.reporterPoints > 0}
-					Poin pelapor <b>+{success.reporterPoints} (pending)</b> akan cair setelah verified clean.
-				{/if}
+			<p class="mt-3 text-sm leading-relaxed text-muted">
+				Laporan <span class="font-bold text-ink">#{success.reportId}</span> sudah masuk antrean
+				pemeriksaan petugas.
 			</p>
 			{#if success.duplicateOfId}
+				<p class="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+					Laporan ini terdeteksi duplikat. Poin hanya untuk pelapor laporan utama.
+				</p>
 				<a
 					href="/laporan/{success.duplicateOfId}"
-					class="mt-3 inline-block rounded-xl bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800"
+					class="mt-3 inline-block rounded-xl bg-surface px-3 py-2 text-xs font-bold text-brand-700"
 				>
 					Lihat laporan utama #{success.duplicateOfId}
 				</a>
+			{:else if success.reporterPoints > 0}
+				<p class="mt-3 rounded-xl bg-surface px-3 py-2 text-xs font-semibold text-[#52625b]">
+					Kamu mendapat {success.reporterPoints} poin setelah laporan selesai.
+				</p>
 			{/if}
 			{#if success.recurrenceOfId}
 				<p class="mt-3 rounded-xl bg-surface px-3 py-2 text-xs font-semibold text-[#52625b]">
-					Sampah muncul lagi di titik yang sama — dicatat sebagai sinyal recurrence.
+					Sampah muncul lagi di titik yang sama dan tercatat sebagai laporan berulang.
 				</p>
 			{/if}
 		</div>
 		<div class="mt-5 space-y-3">
 			<Button full onclick={() => goto(`/laporan/${success!.reportId}`)}>Lihat Detail Laporan</Button>
 			<Button full variant="secondary" onclick={() => goto('/laporan')}>Lihat Daftar Laporan</Button>
-			<Button full variant="secondary" onclick={() => { success = null; }}>Kembali ke Beranda</Button>
+			<a href="/" class="block py-1 text-center text-sm font-bold text-brand-700">
+				Kembali ke Beranda
+			</a>
 		</div>
 	{/if}
 </Modal>

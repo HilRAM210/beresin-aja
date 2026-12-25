@@ -3,25 +3,33 @@
 	import { goto } from '$app/navigation';
 	import MapView from '#lib/components/map/MapView.svelte';
 	import ReportCard from '#lib/components/user/ReportCard.svelte';
+	import Button from '#lib/components/ui/Button.svelte';
+	import DeadlineChip from '#lib/components/ui/DeadlineChip.svelte';
+	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 	import { STATUS_MAP_COLORS } from '#lib/components/chart/chart-colors';
 	import { getClientPositionOrNull, distanceMeters } from '#lib/utils/geo';
-	import { SlidersHorizontal, Plus, Search, ChevronRight, X } from '@lucide/svelte';
+	import { SlidersHorizontal, Plus, Search, ChevronRight } from '@lucide/svelte';
 	import { formatDistance } from '#lib/utils/format';
+	import { statusShort } from '#lib/labels';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	type FilterKey = 'all' | 'valid' | 'verify' | 'done' | 'under1km' | 'mine' | 'claimed';
+	type FilterKey = 'all' | 'valid' | 'verify' | 'done' | 'mine' | 'claimed';
 	type SortKey = 'terdekat' | 'terbaru' | 'status';
 
-	const chips: Array<{ key: FilterKey | 'terdekat'; label: string }> = [
-		{ key: 'terdekat', label: 'Terdekat' },
-		{ key: 'all', label: 'Semua status' },
-		{ key: 'valid', label: 'Butuh dibersihkan' },
-		{ key: 'verify', label: 'Butuh verifikasi' },
-		{ key: 'mine', label: 'Laporan saya' },
-		{ key: 'claimed', label: 'Sudah di-claim' },
-		{ key: 'under1km', label: '< 1 km' }
+	// Filter status memakai label status yang sama dengan badge (statusShort).
+	const statusOptions: Array<{ key: FilterKey; label: string; desc: string }> = [
+		{ key: 'all', label: 'Semua status', desc: 'Semua laporan yang bisa kamu lihat.' },
+		{ key: 'valid', label: statusShort('valid'), desc: 'Laporan sah yang siap dibersihkan.' },
+		{
+			key: 'verify',
+			label: statusShort('cleaned'),
+			desc: 'Pembersih sudah mengunggah bukti, menunggu verifikasi.'
+		},
+		{ key: 'done', label: statusShort('verified_clean'), desc: 'Selesai dan sudah terverifikasi.' },
+		{ key: 'mine', label: 'Laporan saya', desc: 'Laporan yang kamu buat, semua status.' },
+		{ key: 'claimed', label: 'Diklaim', desc: 'Sedang diklaim, termasuk yang sedang kamu kerjakan.' }
 	];
 
 	const sortOptions: Array<{ key: SortKey; label: string }> = [
@@ -29,6 +37,19 @@
 		{ key: 'terbaru', label: 'Terbaru' },
 		{ key: 'status', label: 'Status terbaru' }
 	];
+
+	const sortLabels: Record<SortKey, string> = {
+		terdekat: 'Terdekat',
+		terbaru: 'Terbaru',
+		status: 'Status terbaru'
+	};
+
+	// Meta hitung mundur untuk kartu laporan milik sendiri yang sedang berjalan (WS7).
+	const DEADLINE_META = {
+		triage: { label: 'batas triase', consequence: 'Segera diperiksa petugas' },
+		claim: { label: 'batas klaim', consequence: 'Klaim dilepas otomatis' },
+		verification: { label: 'batas verifikasi', consequence: 'Akan diverifikasi otomatis' }
+	} as const;
 
 	let active = $state<FilterKey>('all');
 	let sortBy = $state<SortKey>('terdekat');
@@ -39,18 +60,6 @@
 	let radiusKm = $state(5);
 	let selectedId = $state<number | null>(null);
 
-	function pickChip(key: FilterKey | 'terdekat') {
-		if (key === 'terdekat') {
-			sortBy = 'terdekat';
-			active = 'all';
-		} else {
-			active = key;
-		}
-	}
-
-	const isChipActive = (key: FilterKey | 'terdekat') =>
-		key === 'terdekat' ? sortBy === 'terdekat' && active === 'all' : active === key;
-
 	onMount(() => {
 		void getClientPositionOrNull().then((pos) => {
 			if (pos) {
@@ -60,7 +69,7 @@
 		});
 	});
 
-	// jarak dihitung ulang di klien saat GPS asli tersedia (fallback server = area Serang)
+	// jarak dihitung ulang di klien saat GPS asli tersedia (fallback server = perkiraan area)
 	const withDistance = <T extends { lat: number; lng: number; distanceM: number | null }>(list: T[]) =>
 		list.map((r) => ({
 			...r,
@@ -71,7 +80,7 @@
 	const mineRows = $derived(withDistance(data.myReports));
 	const claimedRows = $derived(withDistance(data.myClaimedReports));
 
-	// "Sudah di-claim": laporan berstatus claimed (siapa pun) + laporan yang saya claim (cleaned/overdue dll)
+	// "Diklaim": laporan berstatus diklaim (siapa pun) + laporan yang saya klaim (menunggu verifikasi, dst)
 	const claimedPool = $derived.by(() => {
 		const map = new Map(rows.map((r) => [r.id, r]));
 		for (const r of claimedRows) if (!map.has(r.id)) map.set(r.id, r);
@@ -98,9 +107,8 @@
 				(r) => r.status === 'cleaned' || r.status === 'overdue_verification'
 			);
 		if (active === 'done') list = list.filter((r) => r.status === 'verified_clean');
-		if (active === 'under1km' || radiusKm < 10) {
-			list = list.filter((r) => r.distanceM == null || r.distanceM <= radiusKm * 1000);
-		}
+		// satu mekanisme radius: nilai slider selalu dipakai sebagai batas jarak
+		list = list.filter((r) => r.distanceM == null || r.distanceM <= radiusKm * 1000);
 		const sorted = [...list];
 		if (sortBy === 'terdekat') {
 			sorted.sort(
@@ -126,7 +134,7 @@
 			id: r.id,
 			lat: r.lat,
 			lng: r.lng,
-			title: `#${r.id} · ${r.title}`,
+			title: `Laporan #${r.id}: ${r.title}`,
 			color: STATUS_MAP_COLORS[r.status] ?? '#168a4d'
 		}))
 	);
@@ -139,21 +147,26 @@
 		void goto(`/laporan/${id}`);
 	}
 
-	function applyFilter() {
-		// filter status/urutan/radius sudah live (state langsung dipakai `filtered`) — cukup tutup sheet
-		filterOpen = false;
-	}
-
 	function resetAll() {
 		q = '';
 		active = 'all';
 		sortBy = 'terdekat';
 		radiusKm = 5;
 	}
+
+	/** Hitung mundur hanya untuk kartu laporan milik sendiri yang sedang berjalan. */
+	function deadlineInfo(r: {
+		deadline?: { at: string; kind: 'triage' | 'claim' | 'verification' } | null;
+		isOwn?: boolean;
+		isClaimedByMe?: boolean;
+	}) {
+		if (!r.deadline || (!r.isOwn && !r.isClaimedByMe)) return null;
+		return { at: r.deadline.at, ...DEADLINE_META[r.deadline.kind] };
+	}
 </script>
 
 <svelte:head>
-	<title>Peta Laporan — Beresin Aja</title>
+	<title>Laporan - Beresin Aja</title>
 </svelte:head>
 
 <section class="px-5 pt-5">
@@ -162,12 +175,14 @@
 			<h2 class="text-2xl font-extrabold text-ink">Peta Laporan</h2>
 			<p class="mt-1 text-sm text-muted">Temukan laporan sampah terdekat di Banten.</p>
 		</div>
-		<a
-			href="/laporan/buat"
-			class="inline-flex shrink-0 items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white shadow-soft"
-		>
-			<Plus size={16} /> Lapor
-		</a>
+		{#if filtered.length > 0}
+			<a
+				href="/laporan/buat"
+				class="inline-flex shrink-0 items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white shadow-soft"
+			>
+				<Plus size={16} /> Buat Laporan
+			</a>
+		{/if}
 	</div>
 
 	<!-- Search + filter -->
@@ -186,19 +201,20 @@
 			type="button"
 			class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#dbe7e1] bg-white text-[#52625b]"
 			onclick={() => (filterOpen = true)}
-			aria-label="Filter"
+			aria-label="Buka filter"
 		>
 			<SlidersHorizontal size={18} />
 		</button>
 	</div>
 
-	<!-- Filter chips -->
+	<!-- Filter status (urutan ada di kontrol terpisah) -->
 	<div class="hide-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1">
-		{#each chips as c (c.key)}
+		{#each statusOptions as c (c.key)}
 			<button
 				type="button"
-				onclick={() => pickChip(c.key)}
-				class="inline-flex shrink-0 items-center rounded-full px-3 py-2 text-xs font-semibold whitespace-nowrap {isChipActive(c.key)
+				onclick={() => (active = c.key)}
+				class="inline-flex shrink-0 items-center rounded-full px-3 py-2 text-xs font-semibold whitespace-nowrap {active ===
+				c.key
 					? 'bg-brand-600 text-white'
 					: 'border border-[#dbe7e1] bg-white text-[#52625b]'}"
 			>
@@ -206,9 +222,33 @@
 			</button>
 		{/each}
 	</div>
+
+	<!-- Radius (nilai aktual) + urutan -->
+	<div class="mt-3 flex flex-wrap items-center gap-2">
+		<button
+			type="button"
+			onclick={() => (filterOpen = true)}
+			class="inline-flex items-center gap-1.5 rounded-full border border-[#dbe7e1] bg-white px-3 py-2 text-xs font-semibold text-[#52625b]"
+		>
+			<SlidersHorizontal size={14} /> Radius: {radiusKm} km
+		</button>
+		<label class="ml-auto flex items-center gap-2 text-xs font-semibold text-muted">
+			Urutkan
+			<select
+				bind:value={sortBy}
+				class="rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-ink"
+			>
+				{#each sortOptions as so (so.key)}
+					<option value={so.key}>{so.label}</option>
+				{/each}
+			</select>
+		</label>
+	</div>
+
 	{#if !myLocation}
-		<p class="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800">
-			Lokasi GPS belum aktif — jarak memakai perkiraan area Serang. Izinkan akses lokasi untuk urutan terdekat akurat.
+		<p class="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+			Lokasi belum aktif. Urutan terdekat memakai perkiraan area. Izinkan akses lokasi supaya lebih
+			akurat.
 		</p>
 	{/if}
 </section>
@@ -228,10 +268,11 @@
 					></div>
 				{/if}
 				<div class="min-w-0 flex-1">
-					<p class="text-[11px] font-semibold text-muted">
-						{formatDistance(selected.distanceM)} · {selected.placeLabel ?? 'Lokasi laporan'}
+					<p class="text-xs font-semibold text-muted tabular-nums">
+						{formatDistance(selected.distanceM)}
 					</p>
 					<p class="mt-0.5 truncate text-sm font-bold text-ink">{selected.title}</p>
+					<p class="truncate text-xs text-muted">{selected.placeLabel ?? 'Lokasi laporan'}</p>
 				</div>
 				<button
 					type="button"
@@ -253,27 +294,43 @@
 		<span class="text-xs font-semibold text-muted">{filtered.length} laporan</span>
 	</div>
 	{#if filtered.length === 0}
-		<div class="rounded-3xl border border-dashed border-[#cfe0d7] bg-white p-6 text-center">
-			<p class="text-sm font-bold text-ink">Tidak ada laporan yang cocok</p>
-			<p class="mt-1 text-xs text-muted">Coba ubah filter atau kata kunci pencarian.</p>
-			<button
-				type="button"
-				class="mt-3 text-sm font-bold text-brand-700"
-				onclick={resetAll}
-			>
-				Reset pencarian
-			</button>
-		</div>
+		<EmptyState
+			title="Tidak ada laporan yang cocok"
+			description="Coba ubah filter atau kata kunci pencarian."
+		>
+			{#snippet action()}
+				<div class="flex flex-col items-center gap-2">
+					<Button href="/laporan/buat" size="sm">Buat Laporan</Button>
+					<button type="button" class="text-sm font-bold text-brand-700" onclick={resetAll}>
+						Reset semua filter
+					</button>
+				</div>
+			{/snippet}
+		</EmptyState>
 	{:else}
 		<div class="space-y-3">
 			{#each filtered as r (r.id)}
-				<ReportCard report={r} />
+				{@const dl = deadlineInfo(r)}
+				{#if dl}
+					<div class="space-y-1.5">
+						<ReportCard report={r} />
+						<DeadlineChip
+							deadline={dl.at}
+							label={dl.label}
+							consequence={dl.consequence}
+							expiredMode="processing"
+						/>
+					</div>
+				{:else}
+					<ReportCard report={r} />
+				{/if}
 			{/each}
 		</div>
 	{/if}
-	<p class="mt-3 text-center text-[11px] text-muted">
-		{sortBy === 'terdekat' ? 'Terdekat' : sortBy === 'terbaru' ? 'Terbaru' : 'Status terbaru'} · radius {radiusKm} km
-	</p>
+	<div class="mt-3 space-y-0.5 text-center text-xs text-muted">
+		<p>Urutan: {sortLabels[sortBy]}</p>
+		<p>Radius: {radiusKm} km</p>
+	</div>
 </section>
 
 <!-- Filter sheet -->
@@ -286,44 +343,20 @@
 	></button>
 	<div class="pointer-events-none fixed inset-0 z-80 flex items-end justify-center">
 		<div class="pointer-events-auto w-full max-w-[430px] rounded-t-[28px] bg-white p-5 pb-[calc(20px+env(safe-area-inset-bottom,0px))]">
-			<div class="mb-4 flex items-center justify-between">
-				<h3 class="text-xl font-extrabold text-ink">Filter &amp; urutan</h3>
-				<button
-					type="button"
-					class="flex h-9 w-9 items-center justify-center rounded-xl border border-line text-muted"
-					onclick={() => (filterOpen = false)}
-					aria-label="Tutup"
-				>
-					<X size={18} />
-				</button>
-			</div>
+			<h3 class="mb-4 text-xl font-extrabold text-ink">Filter</h3>
 
-			<p class="mb-2 text-xs font-bold tracking-wide text-muted uppercase">Urutkan</p>
-			<div class="flex flex-wrap gap-2">
-				{#each sortOptions as so (so.key)}
+			<p class="mb-2 text-xs font-bold tracking-wide text-muted uppercase">Status</p>
+			<div class="space-y-2">
+				{#each statusOptions as s (s.key)}
 					<button
 						type="button"
-						onclick={() => (sortBy = so.key)}
-						class="rounded-full px-3 py-2 text-xs font-semibold {sortBy === so.key
-							? 'bg-brand-600 text-white'
-							: 'border border-[#dbe7e1] bg-white text-[#52625b]'}"
+						onclick={() => (active = s.key)}
+						class="w-full rounded-2xl border px-3 py-2.5 text-left {active === s.key
+							? 'border-brand-600 bg-brand-50'
+							: 'border-line bg-white'}"
 					>
-						{so.label}
-					</button>
-				{/each}
-			</div>
-
-			<p class="mt-4 mb-2 text-xs font-bold tracking-wide text-muted uppercase">Status</p>
-			<div class="flex flex-wrap gap-2">
-				{#each [{ key: 'all', label: 'Semua' }, { key: 'valid', label: 'Butuh dibersihkan' }, { key: 'verify', label: 'Butuh verifikasi' }, { key: 'done', label: 'Selesai' }, { key: 'mine', label: 'Laporan saya (semua status)' }, { key: 'claimed', label: 'Sudah di-claim (saya/milik siapa pun)' }] as s (s.key)}
-					<button
-						type="button"
-						onclick={() => (active = s.key as FilterKey)}
-						class="rounded-full px-3 py-2 text-xs font-semibold {active === s.key
-							? 'bg-brand-600 text-white'
-							: 'border border-[#dbe7e1] bg-white text-[#52625b]'}"
-					>
-						{s.label}
+						<span class="block text-sm font-bold text-ink">{s.label}</span>
+						<span class="mt-0.5 block text-xs text-muted">{s.desc}</span>
 					</button>
 				{/each}
 			</div>
@@ -332,26 +365,17 @@
 			<input type="range" min="1" max="10" step="1" bind:value={radiusKm} class="w-full accent-[#168a4d]" />
 			<div class="mt-1 flex justify-between text-xs text-muted">
 				<span>1 km</span>
-				<span class="font-semibold text-ink">{radiusKm} km</span>
+				<span class="font-semibold text-ink">Radius: {radiusKm} km</span>
 				<span>10 km</span>
 			</div>
 
-			<div class="mt-5 space-y-3">
-				<button
-					type="button"
-					class="w-full rounded-2xl bg-brand-600 px-5 py-3.5 text-sm font-bold text-white shadow-soft"
-					onclick={applyFilter}
-				>
-					Terapkan
-				</button>
-				<button
-					type="button"
-					class="w-full rounded-2xl border border-line bg-white px-5 py-3.5 text-sm font-bold text-ink"
-					onclick={() => (filterOpen = false)}
-				>
-					Tutup
-				</button>
-			</div>
+			<button
+				type="button"
+				class="mt-5 w-full rounded-2xl border border-line bg-white px-5 py-3.5 text-sm font-bold text-ink"
+				onclick={() => (filterOpen = false)}
+			>
+				Tutup
+			</button>
 		</div>
 	</div>
 {/if}

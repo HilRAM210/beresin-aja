@@ -27,7 +27,7 @@
 				if (copiedHistoryCode === code) copiedHistoryCode = null;
 			}, 1800);
 		} catch {
-			toast.show('Gagal menyalin — salin kode secara manual.');
+			toast.show('Gagal menyalin. Salin kode secara manual.');
 		}
 	}
 
@@ -40,8 +40,16 @@
 				? 'bg-sky-50 text-sky-700'
 				: 'bg-green-50 text-green-700';
 
+	/** Fallback label jenis voucher: kapitalisasi rapi, misal "Makanan". */
+	const kindLabel = (kind: string) => kind.charAt(0).toUpperCase() + kind.slice(1);
+
 	const available = $derived(data.summary.balance.available);
 	const canAfford = (cost: number) => available >= cost;
+	/** Label tombol saat poin belum cukup, lengkap dengan selisihnya. */
+	const shortLabel = (cost: number) => {
+		const deficit = cost - available;
+		return deficit > 0 ? `Poin kurang ${formatNumber(deficit)}` : 'Poin belum cukup';
+	};
 
 	const submitRedeem: SubmitFunction = () => async ({ result: res, update }) => {
 		if (res.type === 'success') {
@@ -77,13 +85,13 @@
 			toast.show('Kode voucher disalin.');
 			setTimeout(() => (copied = false), 1800);
 		} catch {
-			toast.show('Gagal menyalin — salin kode secara manual.');
+			toast.show('Gagal menyalin. Salin kode secara manual.');
 		}
 	}
 </script>
 
 <svelte:head>
-	<title>Tukar Voucher — Beresin Aja</title>
+	<title>Tukar Voucher - Beresin Aja</title>
 </svelte:head>
 
 <section class="px-5 pt-5">
@@ -97,7 +105,7 @@
 	<div class="flex items-end justify-between gap-4">
 		<div class="min-w-0">
 			<h2 class="text-2xl font-extrabold text-ink">Tukar Voucher</h2>
-			<p class="mt-1 text-sm text-muted">Tukar poin available menjadi voucher.</p>
+			<p class="mt-1 text-sm text-muted">Tukar poin yang tersedia menjadi voucher.</p>
 		</div>
 		<div class="shrink-0 text-right">
 			<p class="text-[11px] font-semibold tracking-wide text-muted uppercase">Saldo</p>
@@ -121,8 +129,9 @@
 				<div class="min-w-0 flex-1">
 					<p class="text-[15px] leading-snug font-bold text-ink">{v.name}</p>
 					<p class="mt-1 text-xs text-muted">
-						{v.kind === 'makanan' ? 'Voucher makanan' : v.kind === 'gojek' ? 'Kode digital' : `Jenis: ${v.kind}`} · stok {v.stock}
+						{v.kind === 'makanan' ? 'Voucher makanan' : v.kind === 'gojek' ? 'Kode digital' : `Jenis: ${kindLabel(v.kind)}`}
 					</p>
+					<p class="mt-0.5 text-xs text-muted">Stok: {v.stock}</p>
 					<p class="mt-2 text-sm font-extrabold text-brand-700 tabular-nums">{formatNumber(v.pointCost)} poin</p>
 				</div>
 				<button
@@ -131,7 +140,7 @@
 					onclick={() => { selected = v; redeemError = null; }}
 					class="shrink-0 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:bg-[#e9efec] disabled:text-muted"
 				>
-					{v.stock <= 0 ? 'Habis' : !canAfford(v.pointCost) ? 'Kurang' : 'Tukar'}
+					{v.stock <= 0 ? 'Habis' : !canAfford(v.pointCost) ? shortLabel(v.pointCost) : 'Tukar'}
 				</button>
 			</div>
 		{:else}
@@ -170,7 +179,7 @@
 								</span>
 							</button>
 						</div>
-						<Chip tone="brand">Berhasil</Chip>
+						<Chip tone="brand">Berhasil ditukar</Chip>
 					</div>
 				{/each}
 			</div>
@@ -181,7 +190,8 @@
 	</div>
 
 	<p class="mt-4 text-[11px] leading-relaxed text-muted">
-		Voucher menggunakan stok kode manual dari admin. Penukaran mendebit poin tersedia secara atomik — satu kode hanya untuk satu penukaran, tidak bisa double-redeem.
+		Voucher memakai stok kode dari admin. Satu kode hanya bisa ditukar satu kali, dan poin langsung
+		terpotong saat penukaran berhasil.
 	</p>
 </section>
 
@@ -206,7 +216,7 @@
 		{#if redeemError}
 			<p class="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{redeemError}</p>
 		{/if}
-		<p class="mt-3 text-xs text-muted">Kode voucher akan diklaim atomik dari stok. Setelah ditukar, poin tersedia langsung terpotong.</p>
+		<p class="mt-3 text-xs text-muted">Kode voucher diambil dari stok dan poinmu langsung terpotong. Pastikan pilihanmu sudah benar.</p>
 		<form method="POST" action="?/redeem" use:enhance={submitRedeem} class="mt-5 space-y-3">
 			<input type="hidden" name="voucherId" value={selected.id} />
 			<Button type="submit" full>Konfirmasi Tukar</Button>
@@ -223,7 +233,8 @@
 				<Gift size={28} />
 			</div>
 			<p class="mt-4 text-lg font-extrabold text-ink">{result.voucherName}</p>
-			<p class="mt-1 text-xs text-muted">Potong saldo {formatNumber(result.pointsSpent)} poin · sisa {formatNumber(result.remainingBalance)} poin</p>
+			<p class="mt-2 text-xs text-muted">Potong {formatNumber(result.pointsSpent)} poin</p>
+			<p class="text-xs text-muted">Sisa {formatNumber(result.remainingBalance)} poin</p>
 			<button
 				type="button"
 				onclick={copyCode}
@@ -238,11 +249,15 @@
 				</span>
 			</button>
 			<p class="mt-3 text-xs leading-relaxed text-muted">
-				Tunjukkan kode ini ke mitra/penyedia voucher. Simpan baik-baik — kode hanya bisa ditukar satu kali.
+				Tunjukkan kode ini ke mitra atau penyedia voucher. Simpan kode ini dengan baik. Kode hanya
+				bisa ditukar satu kali.
 			</p>
 		</div>
-		<div class="mt-5">
+		<div class="mt-5 space-y-2">
 			<Button full onclick={() => (result = null)}>Selesai</Button>
+			<a href="/profil/riwayat" class="block text-center text-sm font-bold text-brand-700">
+				Lihat riwayat
+			</a>
 		</div>
 	{/if}
 </Modal>

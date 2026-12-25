@@ -8,7 +8,7 @@
 </script>
 
 <svelte:head>
-	<title>Daftar — Beresin Aja</title>
+	<title>Daftar - Beresin Aja</title>
 </svelte:head>
 
 <div class="rounded-[28px] border border-line bg-white p-7 shadow-soft">
@@ -23,7 +23,7 @@
 	</div>
 
 	<h2 class="mt-6 text-2xl font-extrabold text-ink">Buat akun</h2>
-	<p class="mt-1 text-sm text-muted">Satu akun untuk melapor, membersihkan, dan memverifikasi.</p>
+	<p class="mt-1 text-sm text-muted">Lapor, bersihkan, verifikasi, dapat poin.</p>
 
 	{#if form?.message}
 		<p class="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
@@ -38,8 +38,8 @@
 		<Field label="Email">
 			<input name="email" type="email" autocomplete="email" required placeholder="kamu@example.com" />
 		</Field>
-		<Field label="Password" hint="Minimal 8 karakter.">
-			<input name="password" type="password" autocomplete="new-password" required placeholder="••••••••" />
+		<Field label="Kata sandi" hint="Kata sandi minimal 8 karakter.">
+			<input name="password" type="password" autocomplete="new-password" required placeholder="Minimal 8 karakter" />
 		</Field>
 		<Button type="submit" full>Daftar</Button>
 	</form>

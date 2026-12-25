@@ -20,12 +20,12 @@
 
 	function refresh() {
 		void invalidateAll();
-		toast.show('Feed diperbarui.');
+		toast.show('Daftar diperbarui.');
 	}
 </script>
 
 <svelte:head>
-	<title>Notifikasi — Beresin Aja</title>
+	<title>Notifikasi - Beresin Aja</title>
 </svelte:head>
 
 <section class="px-5 pt-5">
@@ -35,7 +35,7 @@
 	<div class="flex items-end justify-between gap-3">
 		<div>
 			<h2 class="text-2xl font-extrabold text-ink">Notifikasi</h2>
-			<p class="mt-1 text-sm text-muted">Update status laporan dan poin.</p>
+			<p class="mt-1 text-sm text-muted">Pembaruan status laporan dan poin.</p>
 		</div>
 		<button
 			type="button"
@@ -47,8 +47,7 @@
 	</div>
 
 	<p class="mt-4 rounded-2xl bg-surface px-4 py-3 text-[11px] leading-relaxed text-muted">
-		Feed read-only dari perubahan status laporan yang melibatkanmu (sebagai pelapor, pembersih, atau
-		verifikator). Push notifikasi menyusul di v1.1.
+		Semua perubahan pada laporan yang melibatkanmu, sebagai pelapor, pembersih, atau verifikator.
 	</p>
 
 	{#if data.items.length === 0}

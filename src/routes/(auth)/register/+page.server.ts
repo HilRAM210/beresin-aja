@@ -24,7 +24,9 @@ export const actions: Actions = {
 			password: formData.password ?? ''
 		});
 		if (!parsed.success) {
-			return fail(400, { message: parsed.issues[0]?.message ?? 'Data tidak valid.' });
+			const message = parsed.issues[0]?.message ?? 'Data tidak valid.';
+			// Label kanonik untuk teks UI: "kata sandi" (bukan "password").
+			return fail(400, { message: message.replace('Password', 'Kata sandi').replace('password', 'kata sandi') });
 		}
 
 		const email = parsed.output.email.toLowerCase();

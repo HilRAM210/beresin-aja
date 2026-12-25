@@ -25,7 +25,7 @@ export const actions: Actions = {
 			password: formData.password ?? ''
 		});
 		if (!parsed.success) {
-			return fail(400, { message: 'Email dan password wajib diisi dengan benar.' });
+			return fail(400, { message: 'Email dan kata sandi wajib diisi.' });
 		}
 
 		const email = parsed.output.email.toLowerCase();
@@ -45,7 +45,7 @@ export const actions: Actions = {
 
 		// Pesan generik: jangan bocorkan apakah email terdaftar atau tidak
 		if (!user || !passwordOk) {
-			return fail(400, { message: 'Email atau password salah.' });
+			return fail(400, { message: 'Email atau kata sandi salah.' });
 		}
 		if (user.isBlocked) {
 			return fail(403, { message: 'Akun ini diblokir. Hubungi admin bila ini keliru.' });

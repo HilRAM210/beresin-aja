@@ -16,6 +16,7 @@
 		ShieldCheck,
 		Sparkles
 	} from '@lucide/svelte';
+	import { roleLabel } from '#lib/labels';
 	import {
 		LEDGER_ROLE_LABELS,
 		LEDGER_STATE_LABELS,
@@ -28,7 +29,6 @@
 
 	let { data, form }: PageProps = $props();
 
-	const roleLabels: Record<string, string> = { user: 'Warga', petugas: 'Petugas', admin: 'Admin' };
 	const initials = $derived(
 		data.user.name
 			.split(/\s+/)
@@ -90,7 +90,7 @@
 				<p class="truncate text-lg font-extrabold text-ink">{data.user.name}</p>
 				<p class="truncate text-sm text-muted">{data.user.email}</p>
 				<div class="mt-2 flex flex-wrap items-center gap-2">
-					<Chip tone="brand">{roleLabels[data.user.role] ?? data.user.role}</Chip>
+					<Chip tone="brand">{roleLabel(data.user.role)}</Chip>
 					<Chip tone="amber">Reputasi {data.user.reputation}</Chip>
 				</div>
 			</div>
@@ -104,17 +104,17 @@
 			<p class="mt-1 text-2xl font-extrabold text-brand-700 tabular-nums">
 				{formatNumber(data.summary.balance.available)}
 			</p>
-			<p class="mt-1 text-xs text-muted">Siap ditukar voucher</p>
+			<p class="mt-1 text-xs text-muted">Siap ditukar ke voucher</p>
 			<a href="/voucher" class="mt-2 inline-flex items-center gap-1 text-xs font-bold text-brand-700">
 				Tukar poin <ChevronRight size={12} />
 			</a>
 		</Card>
 		<Card class="p-4">
-			<p class="text-[11px] font-bold tracking-wide text-muted uppercase">Poin pending</p>
+			<p class="text-[11px] font-bold tracking-wide text-muted uppercase">Poin menunggu</p>
 			<p class="mt-1 text-2xl font-extrabold text-amber-600 tabular-nums">
 				{formatNumber(data.summary.balance.pending)}
 			</p>
-			<p class="mt-1 text-xs text-muted">Menunggu verified clean</p>
+			<p class="mt-1 text-xs text-muted">Menunggu laporan selesai</p>
 		</Card>
 	</div>
 
@@ -125,10 +125,10 @@
 				{#each roleRows as row (row.key)}
 					<div class="flex items-center justify-between gap-3 text-sm">
 						<span class="text-[#52625b]">{row.label}</span>
-						<span class="shrink-0 tabular-nums">
+						<span class="flex shrink-0 items-baseline gap-3 tabular-nums">
 							<span class="font-bold text-brand-700">{formatNumber(row.available)} tersedia</span>
 							{#if row.pending > 0}
-								<span class="text-muted"> · {formatNumber(row.pending)} pending</span>
+								<span class="text-muted">{formatNumber(row.pending)} menunggu</span>
 							{/if}
 						</span>
 					</div>
@@ -169,11 +169,11 @@
 							<p class="truncate text-sm font-semibold text-ink">{t.title}</p>
 							<p class="text-xs text-muted">
 								{#if t.status === 'claimed'}
-									Klaim aktif · sisa {formatRemaining(t.claimRemainingMs)}
+									Klaim aktif. {formatRemaining(t.claimRemainingMs)}
 								{:else if t.status === 'cleaned'}
 									Menunggu verifikasi
 								{:else}
-									Overdue verifikasi (antrian petugas)
+									Lewat tenggat verifikasi (antrean petugas)
 								{/if}
 							</p>
 						</div>
@@ -214,18 +214,18 @@
 							<div class="min-w-0">
 								<p class="truncate text-sm font-semibold text-ink">
 									{#if row.role === 'redemption'}
-										Tukar voucher
+										Menukar voucher
 									{:else if row.role === 'cleaner'}
 										Membersihkan{row.reportId ? ` laporan #${row.reportId}` : ''}
 									{:else if row.role === 'verifier'}
-										Verifikasi{row.reportId ? ` laporan #${row.reportId}` : ''}
+										Memverifikasi{row.reportId ? ` laporan #${row.reportId}` : ''}
 									{:else}
-										Melaporkan{row.reportId ? ` #${row.reportId}` : ''}
+										Melaporkan{row.reportId ? ` laporan #${row.reportId}` : ''}
 									{/if}
 								</p>
-								<p class="truncate text-xs text-muted">
-									{row.reportTitle ?? LEDGER_ROLE_LABELS[row.role]} · {LEDGER_STATE_LABELS[row.state] ?? row.state} · {timeAgo(row.createdAt)}
-								</p>
+								<p class="truncate text-xs text-muted">{row.reportTitle ?? LEDGER_ROLE_LABELS[row.role]}</p>
+								<p class="truncate text-xs text-muted">{LEDGER_STATE_LABELS[row.state] ?? row.state}</p>
+								<p class="truncate text-xs text-muted">{timeAgo(row.createdAt)}</p>
 							</div>
 						</div>
 						<span class="shrink-0 text-sm font-extrabold tabular-nums {row.points > 0 ? (row.state === 'available' ? 'text-brand-700' : row.state === 'pending' ? 'text-amber-600' : 'text-muted line-through') : 'text-orange-700'}">

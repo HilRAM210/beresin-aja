@@ -47,14 +47,14 @@ export const actions: Actions = {
 		if (!reportId) return fail(400, { message: 'Laporan tidak valid.' });
 		const limit = hit(`claim:${actor.id}`, 20, 10 * 60 * 1000);
 		if (!limit.allowed) {
-			return fail(429, { message: `Terlalu banyak aksi claim. Coba lagi dalam ${limit.retryAfterSec} detik.` });
+			return fail(429, { message: `Terlalu banyak aksi klaim. Coba lagi dalam ${limit.retryAfterSec} detik.` });
 		}
 		try {
 			const out = await claimReportAsUser(actor, reportId);
 			return {
 				ok: true,
 				action: 'claim' as const,
-				message: `Laporan #${out.reportId} berhasil diklaim. Bersihkan lokasi lalu unggah foto before & after.`
+				message: `Laporan #${out.reportId} berhasil diklaim. Unggah foto sebelum dibersihkan di lokasi, lalu bersihkan dan unggah foto sesudahnya.`
 			};
 		} catch (err) {
 			return failFromError(err);
@@ -82,11 +82,11 @@ export const actions: Actions = {
 		const checkLat = Number(form.get('checkinLat'));
 		const checkLng = Number(form.get('checkinLng'));
 		if (!Number.isFinite(checkLat) || !Number.isFinite(checkLng)) {
-			return fail(400, { message: 'Check-in GPS wajib diambil di lokasi sebelum verifikasi.' });
+			return fail(400, { message: 'Check-in GPS harus dilakukan di lokasi sebelum verifikasi.' });
 		}
 
 		if (parsed.output.bracketFinal != null && !isBracket(parsed.output.bracketFinal)) {
-			return fail(400, { message: 'Bracket final tidak valid.' });
+			return fail(400, { message: 'Tingkat volume akhir tidak valid.' });
 		}
 
 		try {
@@ -101,8 +101,8 @@ export const actions: Actions = {
 				action: 'verify' as const,
 				message:
 					out.result === 'clean'
-						? 'Laporan terverifikasi bersih. Semua poin pending cair ke saldo tersedia.'
-						: 'Bukti after ditolak. Laporan kembali terbuka (VALID) untuk diklaim ulang.'
+						? 'Laporan dinyatakan bersih. Semua poin sudah cair ke saldo tersedia.'
+						: 'Bukti sesudah dibersihkan ditolak. Laporan kembali terbuka untuk diklaim ulang.'
 			};
 		} catch (err) {
 			return failFromError(err);

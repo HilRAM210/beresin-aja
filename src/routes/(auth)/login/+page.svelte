@@ -12,13 +12,13 @@
 		google_state: 'Sesi Google tidak valid. Silakan coba lagi.',
 		google_failed: 'Login Google gagal. Silakan coba lagi.',
 		google_unverified:
-			'Email Google belum terverifikasi. Verifikasi emailmu dulu, atau masuk dengan email & password.',
+			'Email Google belum terverifikasi. Verifikasi email kamu dulu, atau masuk dengan email dan kata sandi.',
 		blocked: 'Akun ini diblokir. Hubungi admin bila ini keliru.'
 	};
 </script>
 
 <svelte:head>
-	<title>Masuk — Beresin Aja</title>
+	<title>Masuk - Beresin Aja</title>
 </svelte:head>
 
 <div class="rounded-[28px] border border-line bg-white p-7 shadow-soft">
@@ -33,7 +33,7 @@
 	</div>
 
 	<h2 class="mt-6 text-2xl font-extrabold text-ink">Masuk</h2>
-	<p class="mt-1 text-sm text-muted">Lapor, bersihkan, verifikasi — dapat poin.</p>
+	<p class="mt-1 text-sm text-muted">Lapor, bersihkan, verifikasi, dapat poin.</p>
 
 	{#if form?.message || queryError}
 		<p class="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
@@ -45,7 +45,7 @@
 		<Field label="Email">
 			<input name="email" type="email" autocomplete="email" required placeholder="kamu@example.com" />
 		</Field>
-		<Field label="Password">
+		<Field label="Kata sandi">
 			<input name="password" type="password" autocomplete="current-password" required placeholder="••••••••" />
 		</Field>
 		<Button type="submit" full>Masuk</Button>
