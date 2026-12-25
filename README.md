@@ -47,24 +47,38 @@ npm run dev            # → http://localhost:5173
 | Variabel | Wajib? | Fungsi |
 | --- | --- | --- |
 | `DATABASE_URL` | ✅ | Koneksi PostgreSQL |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | ✅ untuk login Google | OAuth2 Google |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | ✅ untuk login Google | OAuth2 Google |
+| `GOOGLE_REDIRECT_URI` | Opsional | Override redirect URI OAuth. Kosongkan agar otomatis `{origin request}/auth/google/callback` (localhost, LAN, atau tunnel HTTPS). Isi untuk domain tetap. |
 | `GOOGLE_MAPS_API_KEY` | ✅ untuk peta | Google Maps JS API (dipakai di browser) |
-| `R2_*` (`R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_URL`, dst.) | ✅ sejak unggah foto | Cloudflare R2 (bucket privat) |
-| `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | Opsional | Estimasi bracket sampah (OpenAI-compatible vision) |
+| `R2_*` (`R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_URL`, dst.) | ✅ sejak unggah foto | Cloudflare R2 (bucket privat). `CLOUDFLARE_ACCOUNT_ID`/`CLOUDFLARE_API_TOKEN` terdaftar di `src/env.ts` tapi belum dipakai runtime — boleh kosong. |
+| `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | Opsional | Estimasi bracket sampah (OpenAI-compatible vision). Bila kosong, estimasi AI dilewati dan laporan tetap dibuat. |
 | `CRON_SECRET` | Fase 7 | Proteksi endpoint `/api/jobs/[job]` |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Opsional | Akun admin pertama untuk `npm run db:seed` |
 
-**Google Console**: daftarkan `GOOGLE_REDIRECT_URI` persis di *Authorized redirect URIs*, untuk lokal: `http://localhost:5173/auth/google/callback`.
+**Google Console**: daftarkan URL callback yang kamu pakai di *Authorized redirect URIs* — untuk lokal `http://localhost:5173/auth/google/callback`; untuk tunnel/HP, tambahkan juga `https://<domain-tunnel>/auth/google/callback` (redirect URI mengikuti origin request yang dibuka browser, atau nilai `GOOGLE_REDIRECT_URI` bila diisi).
+
+### PWA & akses HP tanpa adb reverse
+
+Service worker hanya aktif di build produksi dan butuh secure context (HTTPS/localhost — kamera in-app & GPS juga). Untuk menguji di HP Android tanpa kabel:
+
+```sh
+npm run build
+PROTOCOL_HEADER=x-forwarded-proto PORT=4173 node --env-file=.env build   # server produksi di balik proxy
+npx -y cloudflared tunnel --url http://localhost:4173                    # HTTPS tunnel
+```
+
+Di PowerShell, set env-nya dulu: `$env:PROTOCOL_HEADER='x-forwarded-proto'; $env:PORT='4173'; node --env-file=.env build`.
+
+Buka URL `https://<tunnel>/login` di Chrome Android → Install app. `PROTOCOL_HEADER=x-forwarded-proto` wajib di belakang proxy/tunnel agar origin request dikenali `https` (login/POST form tidak kena 403 CSRF). `vite preview` tidak memakai header itu, jadi pakai `node build` untuk uji tunnel.
 
 ### Akun demo (hasil seed)
 
 | Role | Email | Password |
 | --- | --- | --- |
-| Admin | `admin@beresinaja.local` | `admin12345` |
-| Petugas | `rina@beresinaja.local` | `petugas123` *(dibuat manual, area Serang)* |
+| Admin | `admin@beresinaja.local` | `admin12345` *(default `db:seed`; atau `ADMIN_EMAIL`/`ADMIN_PASSWORD` bila di-set di `.env`)* |
 | Petugas (fixture) | `petugas.demo@beresinaja.local` | `petugas123` *(dari `db:seed:petugas`)* |
 
-Ganti password sebelum dipakai di luar development. Fixture dev petugas (`npm run db:seed:petugas`) membuat 9 laporan contoh `[DEMO]` di berbagai status + foto contoh di R2; jalankan `npm run db:seed:petugas -- --reset` untuk membuat ulang.
+Ganti password sebelum dipakai di luar development. Fixture dev petugas (`npm run db:seed:petugas`) membuat 9 laporan contoh `[DEMO]` di berbagai status + foto contoh di R2; jalankan `npm run db:seed:petugas -- --reset` untuk membuat ulang. Akun `pelapor.demo@beresinaja.local` dan `pembersih.demo@beresinaja.local` dari fixture yang sama dibuat tanpa password — hanya sebagai pemilik data demo, jadi tidak bisa login email/password.
 
 ## Script yang Tersedia
 
@@ -88,18 +102,23 @@ scripts/seed.ts     # seed idempoten (dijalankan di luar runtime SvelteKit)
 src/
   hooks.server.ts   # isi event.locals.user dari cookie sesi
   env.ts            # definisi env typed (defineEnvVars)
+  service-worker/   # PWA: precache aset immutable + fallback /offline (hanya build produksi)
   lib/
-    components/     # ui/ (design system) + layout/ (PhoneShell, SidebarShell)
+    components/     # ui/ (design system) + layout/ (PhoneShell, SidebarShell) + map/ + user/ (kamera in-app, pemilih lokasi, kartu laporan)
     server/
       auth/         # password, session, google oauth, rate-limit, guards
-      services/     # config, audit, geo, points, reports/state, storage/r2
+      services/     # config, audit, geo, points, reports/ (state, create, cleaner, user, relations), ai/estimate, voucher/redeem, storage/r2
       db/           # schema Drizzle + koneksi
+    utils/          # format, forms, geo (dipakai komponen user)
   routes/
     (auth)          # login, register
-    (user)          # beranda, laporan, profil, voucher
+    (user)          # beranda, laporan (+ /buat, /[id]), notifikasi, profil (+ /riwayat), voucher
     (petugas)       # triage, verifikasi, tugas, peta, riwayat
     (admin)         # dashboard, laporan, pengguna, petugas, voucher, config, audit, sampling, hotspot
+    api/            # geo/banten (batas provinsi), reports/[id]/photos
     auth/google     # alur OAuth Google
+    offline         # halaman fallback service worker (di-prerender)
+static/             # manifest.webmanifest + ikon PWA (192/512/maskable, apple-touch-icon)
 ```
 
 ## Catatan Pengembangan
@@ -107,4 +126,7 @@ src/
 - **Alias `#lib`**: SvelteKit 3 menghapus modul `$lib` — import dari `src/lib` pakai `#lib/...` (subpath imports di `package.json`).
 - **Jalankan migrasi setiap ganti schema** via `npm run db:generate` + `npm run db:migrate` (bukan `db:push`) agar riwayat migrasi tetap utuh.
 - **Unit test** fokus ke logika murni (state machine, poin, geo, config) — tidak butuh DB. Test integrasi/E2E menyusul di fase terkait.
+- **Service worker** (`src/service-worker/`) hanya terdaftar di build produksi dan punya `tsconfig.json` sendiri (extends `$app/tsconfig/service-worker`); root `tsconfig.json` meng-exclude folder itu agar typecheck aplikasi tidak ikut memeriksa kode SW.
+- **Foto wajib dari kamera in-app**: server menolak laporan dan foto before/after tanpa flag `fromCamera=true` (galeri tidak diterima) supaya GPS tidak bisa dimanipulasi. Geofence Banten divalidasi via `/api/geo/banten`.
+- **Env di server**: pakai `$app/env/private`, bukan `process.env` — Vite dev tidak mengisi `process.env` untuk modul env terdefinisi, jadi nilai seperti `AI_*` bisa kosong diam-diam saat dev.
 - **Rencana lengkap**: `docs/plans/00-overview.md` (fondasi & keputusan teknis), `01/02/03-role-*.md` (alur per role), `04-phase-implementation.md` (urutan eksekusi & tracking).
