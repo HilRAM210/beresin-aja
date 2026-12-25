@@ -15,7 +15,9 @@ export const variables = defineEnvVars({
 		description: 'Client secret OAuth2 Google'
 	},
 	GOOGLE_REDIRECT_URI: {
-		description: 'Redirect URI OAuth2, harus terdaftar di Google Console'
+		description:
+			'Override redirect URI OAuth2 Google (mis. domain tetap). Kosongkan agar otomatis dari origin request (localhost / LAN / tunnel).',
+		schema: opt
 	},
 
 	// Google Maps

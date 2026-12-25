@@ -3,13 +3,13 @@ import { eq } from 'drizzle-orm';
 import { dev } from '$app/env';
 import { db } from '#lib/server/db/index';
 import { users } from '#lib/server/db/schema';
-import { exchangeCode, type GoogleUser } from '#lib/server/auth/google';
+import { exchangeCode, googleRedirectUri, type GoogleUser } from '#lib/server/auth/google';
 import { createSession, SESSION_COOKIE } from '#lib/server/auth/session';
 import { homeFor } from '#lib/server/auth/guards';
 import { isDomainError } from '#lib/server/errors';
 
 /** Callback OAuth Google: verifikasi state, tukar code, link/buat akun (1 email = 1 akun), buat sesi. */
-export const GET: RequestHandler = async ({ url, cookies }) => {
+export const GET: RequestHandler = async ({ url, cookies, request }) => {
 	const failToLogin = (code: string) => redirect(303, `/login?error=${code}`);
 
 	const state = url.searchParams.get('state');
@@ -22,7 +22,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 
 	let googleUser: GoogleUser;
 	try {
-		googleUser = await exchangeCode(code);
+		googleUser = await exchangeCode(code, googleRedirectUri(url, request));
 	} catch (err) {
 		if (isDomainError(err)) return failToLogin('google_failed');
 		throw err;

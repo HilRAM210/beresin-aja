@@ -4,6 +4,9 @@ import {
 	GOOGLE_REDIRECT_URI
 } from '$app/env/private';
 import { DomainError } from '../errors';
+import { resolveGoogleRedirectUri, requestOrigin } from './google-redirect';
+
+export { requestOrigin };
 
 export interface GoogleUser {
 	sub: string;
@@ -12,11 +15,19 @@ export interface GoogleUser {
 	emailVerified: boolean;
 }
 
+/**
+ * Redirect URI OAuth2: pakai env `GOOGLE_REDIRECT_URI` bila diisi (domain tetap),
+ * selain itu turunkan dari origin request (`{origin}/auth/google/callback`).
+ */
+export function googleRedirectUri(url: URL, request: Request): string {
+	return resolveGoogleRedirectUri(url, request, GOOGLE_REDIRECT_URI);
+}
+
 /** URL consent Google (authorization code flow). */
-export function googleAuthUrl(state: string): string {
+export function googleAuthUrl(state: string, redirectUri: string): string {
 	const params = new URLSearchParams({
 		client_id: GOOGLE_CLIENT_ID,
-		redirect_uri: GOOGLE_REDIRECT_URI,
+		redirect_uri: redirectUri,
 		response_type: 'code',
 		scope: 'openid email profile',
 		state,
@@ -25,8 +36,8 @@ export function googleAuthUrl(state: string): string {
 	return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
 }
 
-/** Tukar authorization code → userinfo Google. */
-export async function exchangeCode(code: string): Promise<GoogleUser> {
+/** Tukar authorization code → userinfo Google. `redirectUri` harus sama persis dengan saat consent. */
+export async function exchangeCode(code: string, redirectUri: string): Promise<GoogleUser> {
 	const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
 		method: 'POST',
 		headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -34,7 +45,7 @@ export async function exchangeCode(code: string): Promise<GoogleUser> {
 			code,
 			client_id: GOOGLE_CLIENT_ID,
 			client_secret: GOOGLE_CLIENT_SECRET,
-			redirect_uri: GOOGLE_REDIRECT_URI,
+			redirect_uri: redirectUri,
 			grant_type: 'authorization_code'
 		})
 	});
