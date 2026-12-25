@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { loadGoogleMaps } from './google-maps';
+	import { CLEAN_MAP_STYLE } from './map-style';
 
 	export interface MapPin {
 		id: number;
@@ -40,7 +41,9 @@
 					zoom,
 					mapTypeControl: false,
 					streetViewControl: false,
-					fullscreenControl: false
+					fullscreenControl: false,
+					clickableIcons: false,
+					styles: CLEAN_MAP_STYLE
 				});
 				mapReady = true;
 			})

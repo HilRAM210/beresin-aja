@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { getClientPosition } from '#lib/utils/geo';
 	import { loadGoogleMaps } from '#lib/components/map/google-maps';
+	import { CLEAN_MAP_STYLE } from '#lib/components/map/map-style';
 	import { Crosshair, MapPin } from '@lucide/svelte';
 
 	/**
@@ -133,7 +134,8 @@
 					mapTypeControl: false,
 					streetViewControl: false,
 					fullscreenControl: false,
-					clickableIcons: false
+					clickableIcons: false,
+					styles: CLEAN_MAP_STYLE
 				});
 				mapReady = true;
 				if (value.lat != null && value.lng != null) placeMarker(value.lat, value.lng);
