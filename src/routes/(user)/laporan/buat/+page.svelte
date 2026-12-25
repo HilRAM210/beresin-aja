@@ -405,7 +405,7 @@
 		open={cameraOpen}
 		title="Foto sampah"
 		hint="Ambil foto kondisi sampah dari kamera in-app. GPS dicatat saat foto ditambahkan."
-		oncature={onCameraCapture}
+		oncapture={onCameraCapture}
 		onclose={() => (cameraOpen = false)}
 	/>
 {/if}

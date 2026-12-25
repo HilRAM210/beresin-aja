@@ -56,12 +56,12 @@
 	</div>
 
 	{#if rows.length > 0 && total > 0}
-		<div class="mt-3 flex h-1 gap-0.5 overflow-hidden rounded-full bg-[#eef1f5]">
+		<div class="mt-3 flex h-1 gap-0.5 overflow-hidden rounded-full bg-line">
 			{#each rows as row (row.key)}
 				{#if row.value > 0}
 					<div
 						class="min-w-[4px] rounded-full"
-						style={`flex-grow:${row.value}; background:${row.color ?? '#168a4d'}`}
+						style={`flex-grow:${row.value}; background:${row.color ?? 'var(--color-brand-600)'}`}
 					></div>
 				{/if}
 			{/each}

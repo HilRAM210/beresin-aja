@@ -10,7 +10,7 @@
 	} = $props();
 </script>
 
-<div class="flex gap-1 rounded-2xl bg-[#e9efec] p-1">
+<div class="flex gap-1 rounded-2xl bg-line p-1">
 	{#each items as item (item.value)}
 		<button
 			type="button"

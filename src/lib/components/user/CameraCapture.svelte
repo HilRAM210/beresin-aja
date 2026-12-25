@@ -12,14 +12,14 @@
 		open = false,
 		title = 'Ambil Foto',
 		hint = '',
-		oncature,
+		oncapture,
 		onclose
 	}: {
 		open?: boolean;
 		title?: string;
 		hint?: string;
 		/** Dipanggil dengan blob JPEG hasil jepretan kamera. */
-		oncature?: (blob: Blob) => void;
+		oncapture?: (blob: Blob) => void;
 		onclose?: () => void;
 	} = $props();
 
@@ -195,7 +195,7 @@
 		stopStream();
 		mode = 'loading';
 		blob = null;
-		oncature?.(photo);
+		oncapture?.(photo);
 		void dropPreview();
 	}
 

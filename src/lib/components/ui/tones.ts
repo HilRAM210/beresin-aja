@@ -1,7 +1,25 @@
-export type Tone = 'brand' | 'amber' | 'sky' | 'rose' | 'violet' | 'emerald' | 'slate' | 'orange';
+/**
+ * Satu kosakata tone untuk semua komponen (Chip, StatCard, ikon, dst.).
+ * `neutral` = putih/netral; `slate` = abu-abu solid (status tak dikenal, nonaktif).
+ */
+export type Tone =
+	| 'neutral'
+	| 'brand'
+	| 'amber'
+	| 'sky'
+	| 'rose'
+	| 'violet'
+	| 'emerald'
+	| 'slate'
+	| 'orange';
 
 /** Kelas Tailwind statis per tone (jangan ditulis dinamis agar tetap ter-scan saat build). */
 export const toneClasses: Record<Tone, { icon: string; chip: string; text: string }> = {
+	neutral: {
+		icon: 'bg-white text-muted',
+		chip: 'bg-white text-muted',
+		text: 'text-muted'
+	},
 	brand: {
 		icon: 'bg-brand-50 text-brand-700',
 		chip: 'bg-brand-50 text-brand-700',

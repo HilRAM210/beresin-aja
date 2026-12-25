@@ -19,11 +19,11 @@
 	{onclick}
 	class="relative flex aspect-square w-full flex-col items-center justify-center gap-1.5 overflow-hidden rounded-2xl text-center text-xs font-semibold text-muted {src
 		? 'border border-line bg-cover bg-center'
-		: 'border-[1.5px] border-dashed border-[#cfe0d7] bg-[#f4faf7]'}"
+		: 'border-[1.5px] border-dashed border-rail bg-mist'}"
 	style={src ? `background-image: url('${src}')` : undefined}
 >
 	{#if !src}
-		<span class="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#52625b]">
+		<span class="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-muted">
 			<Camera size={18} />
 		</span>
 		{label}

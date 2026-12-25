@@ -890,7 +890,7 @@
 			hint={cameraStage === 'before_cleaner'
 				? `Ambil foto kondisi sampah saat tiba di lokasi. GPS dicatat server & wajib ≤ ${cfg.photoRadiusM} m dari titik laporan.`
 				: `Ambil foto lokasi setelah dibersihkan. Wajib kamera in-app & ≤ ${cfg.photoRadiusM} m dari titik laporan.`}
-			oncature={onCameraCapture}
+			oncapture={onCameraCapture}
 			onclose={onCameraClose}
 		/>
 	{/if}

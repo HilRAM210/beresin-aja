@@ -4,11 +4,14 @@
 	let {
 		title,
 		description,
-		icon
+		icon,
+		action
 	}: {
 		title: string;
 		description?: string;
 		icon?: Snippet;
+		/** CTA opsional di bawah deskripsi (mis. "Buat Laporan"). */
+		action?: Snippet;
 	} = $props();
 </script>
 
@@ -21,5 +24,10 @@
 	<p class="font-extrabold text-ink">{title}</p>
 	{#if description}
 		<p class="max-w-[320px] text-sm text-muted">{description}</p>
+	{/if}
+	{#if action}
+		<div class="mt-2">
+			{@render action()}
+		</div>
 	{/if}
 </div>

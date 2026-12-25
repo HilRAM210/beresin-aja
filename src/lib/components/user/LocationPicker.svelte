@@ -167,7 +167,7 @@
 			</div>
 		{/if}
 		{#if value.lat != null && value.lng != null}
-			<div class="glass absolute bottom-2 left-2 rounded-lg border border-white/70 px-2.5 py-1.5 text-[10px] font-semibold text-[#3f4f49]">
+			<div class="glass absolute bottom-2 left-2 rounded-lg border border-white/70 px-2.5 py-1.5 text-[10px] font-semibold text-ink">
 				{value.lat.toFixed(5)}, {value.lng.toFixed(5)}
 			</div>
 		{/if}

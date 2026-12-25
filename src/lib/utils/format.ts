@@ -1,14 +1,37 @@
-/** Helper format tampilan (locale Indonesia) untuk halaman user. */
+/** Helper format tampilan (locale Indonesia). Label kanonik ada di `#lib/labels`. */
 
-export const BRACKET_LABELS: Record<string, string> = {
-	ringan: 'Ringan',
-	sedang: 'Sedang',
-	berat: 'Berat'
-};
+import {
+	LEDGER_ROLES,
+	POINT_STATES,
+	VOLUME_LEVELS,
+	ledgerRoleLabel,
+	volumeLevelLabel
+} from '../labels';
 
+// Re-export agar pemanggil lama (dari '#lib/utils/format') tetap berfungsi.
+// Sumber kebenaran tetap `src/lib/labels.ts`.
+export {
+	ledgerRoleLabel,
+	pointStateLabel,
+	roleLabel,
+	statusDescription,
+	statusLabel,
+	statusShort
+} from '../labels';
+
+/** @deprecated Gunakan `volumeLevelLabel` dari `#lib/labels`. */
+export const BRACKET_LABELS = VOLUME_LEVELS;
+
+/** @deprecated Gunakan `volumeLevelLabel` dari `#lib/labels`. */
 export function bracketLabel(bracket: string | null | undefined): string {
-	return bracket ? (BRACKET_LABELS[bracket] ?? bracket) : '-';
+	return volumeLevelLabel(bracket);
 }
+
+/** @deprecated Gunakan `LEDGER_ROLES` dari `#lib/labels`. */
+export const LEDGER_ROLE_LABELS = LEDGER_ROLES;
+
+/** @deprecated Gunakan `POINT_STATES` dari `#lib/labels`. */
+export const LEDGER_STATE_LABELS = POINT_STATES;
 
 const TONE_BY_BRACKET: Record<string, string> = {
 	ringan: 'brand',
@@ -38,13 +61,13 @@ export function formatDate(date: Date | string | null | undefined): string {
 	return new Date(date).toLocaleDateString('id-ID', { dateStyle: 'medium' });
 }
 
-/** "baru saja", "35 mnt lalu", "2 jam lalu", "1 hari lalu", lalu tanggal. */
+/** "baru saja", "35 menit lalu", "2 jam lalu", "1 hari lalu", lalu tanggal. */
 export function timeAgo(date: Date | string | null | undefined, now: Date = new Date()): string {
 	if (!date) return '-';
 	const diffMs = now.getTime() - new Date(date).getTime();
 	if (diffMs < 60_000) return 'baru saja';
 	const minutes = Math.floor(diffMs / 60_000);
-	if (minutes < 60) return `${minutes} mnt lalu`;
+	if (minutes < 60) return `${minutes} menit lalu`;
 	const hours = Math.floor(minutes / 60);
 	if (hours < 24) return `${hours} jam lalu`;
 	const days = Math.floor(hours / 24);
@@ -52,34 +75,39 @@ export function timeAgo(date: Date | string | null | undefined, now: Date = new 
 	return formatDate(date);
 }
 
-/** "0.4 km" / "45 m". */
+/** "0,4 km" / "45 m" (desimal koma, sesuai §3.3). */
 export function formatDistance(meters: number | null | undefined): string {
 	if (meters == null || !Number.isFinite(meters)) return '-';
 	if (meters < 1000) return `${Math.round(meters)} m`;
-	return `${(meters / 1000).toFixed(1)} km`;
+	return `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
 }
 
-/** Sisa waktu / lewat waktu. */
-export function formatRemaining(ms: number | null | undefined): string {
-	if (ms == null) return '-';
-	const abs = Math.abs(ms);
-	const totalMinutes = Math.floor(abs / 60_000);
+/** Durasi absolut: "2 hari 3 jam", "2 jam 5 menit", "35 menit". */
+export function formatDuration(ms: number): string {
+	const totalMinutes = Math.floor(Math.abs(ms) / 60_000);
 	const h = Math.floor(totalMinutes / 60);
 	const m = totalMinutes % 60;
-	const label =
-		h >= 24 ? `${Math.floor(h / 24)} hari ${h % 24} jam` : h > 0 ? `${h} jam ${m} menit` : `${m} menit`;
-	return ms < 0 ? `Lewat ${label}` : `${label} lagi`;
+	if (h >= 24) return `${Math.floor(h / 24)} hari ${h % 24} jam`;
+	if (h > 0) return `${h} jam ${m} menit`;
+	return `${m} menit`;
 }
 
-export const LEDGER_ROLE_LABELS: Record<string, string> = {
-	reporter: 'Pelapor',
-	cleaner: 'Pembersih',
-	verifier: 'Verifikator',
-	redemption: 'Tukar voucher'
-};
+function capitalizeFirst(text: string): string {
+	return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
-export const LEDGER_STATE_LABELS: Record<string, string> = {
-	pending: 'Pending',
-	available: 'Tersedia',
-	revoked: 'Dibatalkan'
-};
+/**
+ * Sisa waktu / lewat waktu yang selalu menyebut acuannya (§3.3 plan).
+ * - tanpa `label`: "Sisa 2 jam 5 menit" / "Lewat 2 jam 5 menit"
+ * - dengan `label` ("batas triase"): "Batas triase: sisa 2 jam 5 menit" /
+ *   "Lewat batas triase 2 jam 5 menit"
+ */
+export function formatRemaining(ms: number | null | undefined, label?: string): string {
+	if (ms == null) return '-';
+	const duration = formatDuration(ms);
+	if (!label) return ms < 0 ? `Lewat ${duration}` : `Sisa ${duration}`;
+	const lower = label.charAt(0).toLowerCase() + label.slice(1);
+	return ms < 0
+		? capitalizeFirst(`lewat ${lower} ${duration}`)
+		: `${capitalizeFirst(lower)}: sisa ${duration}`;
+}

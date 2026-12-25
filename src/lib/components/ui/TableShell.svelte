@@ -6,6 +6,7 @@
 		children,
 		bare = false,
 		stickyFirst = false,
+		cards = false,
 		class: klass = ''
 	}: {
 		children?: Snippet;
@@ -13,6 +14,11 @@
 		bare?: boolean;
 		/** Kolom pertama menempel saat scroll horizontal. */
 		stickyFirst?: boolean;
+		/**
+		 * true = di bawah 768px tabel dirender jadi kartu per baris (WS3).
+		 * Sel `<td>` perlu `data-label="Nama Kolom"` untuk menampilkan kepala kolom.
+		 */
+		cards?: boolean;
 		class?: string;
 	} = $props();
 
@@ -49,19 +55,21 @@
 		<div
 			bind:this={scroller}
 			onscroll={updateScroll}
-			class="table-shell overflow-x-auto overscroll-x-contain {stickyFirst ? 'sticky-first' : ''}"
+			class="table-shell overflow-x-auto overscroll-x-contain {stickyFirst
+				? 'sticky-first'
+				: ''} {cards ? 'cards' : ''}"
 		>
 			{@render children?.()}
 		</div>
-		{#if canLeft}
+		{#if canLeft && !cards}
 			<div class="pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-white to-transparent"></div>
 		{/if}
-		{#if canRight}
+		{#if canRight && !cards}
 			<div class="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-white to-transparent"></div>
 			<span
-				class="pointer-events-none absolute right-2 bottom-2 rounded-full border border-line bg-white/95 px-2 py-0.5 text-[10px] font-semibold text-muted shadow-card"
+				class="pointer-events-none absolute right-2 bottom-2 rounded-full border border-line bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-muted shadow-card"
 			>
-				Geser →
+				Geser
 			</span>
 		{/if}
 	</div>
@@ -79,7 +87,7 @@
 	.table-shell {
 		position: relative;
 		scrollbar-width: thin;
-		scrollbar-color: #cfe0d7 transparent;
+		scrollbar-color: var(--color-rail) transparent;
 	}
 
 	.table-shell::-webkit-scrollbar {
@@ -91,7 +99,7 @@
 	}
 
 	.table-shell::-webkit-scrollbar-thumb {
-		background: #cfe0d7;
+		background: var(--color-rail);
 		border-radius: 999px;
 	}
 
@@ -102,7 +110,7 @@
 	}
 
 	.table-shell :global(thead) {
-		background: #f6faf8;
+		background: var(--color-surface);
 		text-align: left;
 	}
 
@@ -143,7 +151,56 @@
 	}
 
 	.table-shell :global(tbody tr:hover) {
-		background: #fafdfb;
+		background: var(--color-surface);
+	}
+
+	/* Mode kartu: di HP tiap <tr> jadi kartu vertikal dengan label kolom. */
+	@media (max-width: 767px) {
+		.table-shell.cards :global(table),
+		.table-shell.cards :global(tbody),
+		.table-shell.cards :global(tr),
+		.table-shell.cards :global(td) {
+			display: block;
+			width: 100%;
+		}
+
+		.table-shell.cards :global(thead) {
+			display: none;
+		}
+
+		.table-shell.cards :global(tbody tr) {
+			border-top: 1px solid var(--color-line);
+			padding: 0.5rem 0;
+		}
+
+		.table-shell.cards :global(tbody tr:first-child) {
+			border-top: 0;
+		}
+
+		.table-shell.cards :global(td) {
+			display: flex;
+			align-items: baseline;
+			justify-content: space-between;
+			gap: 0.75rem;
+			border: 0;
+			padding: 0.35rem 0.75rem;
+			text-align: right;
+		}
+
+		.table-shell.cards :global(td::before) {
+			content: attr(data-label);
+			font-size: 11px;
+			font-weight: 700;
+			letter-spacing: 0.04em;
+			text-transform: uppercase;
+			color: var(--color-muted);
+			text-align: left;
+			flex-shrink: 0;
+		}
+
+		.table-shell.cards :global(td:not([data-label])::before) {
+			content: none;
+		}
 	}
 
 	.table-shell.sticky-first :global(th:first-child),
@@ -155,14 +212,20 @@
 	}
 
 	.table-shell.sticky-first :global(th:first-child) {
-		background: #f6faf8;
+		background: var(--color-surface);
 	}
 
 	.table-shell.sticky-first :global(td:first-child) {
-		background: #ffffff;
+		background: white;
 	}
 
 	.table-shell.sticky-first :global(tbody tr:hover td:first-child) {
-		background: #fafdfb;
+		background: var(--color-surface);
+	}
+
+	/* Di mode kartu tidak ada scroll horizontal → sticky tidak perlu. */
+	.table-shell.cards.sticky-first :global(td:first-child) {
+		position: static;
+		box-shadow: none;
 	}
 </style>

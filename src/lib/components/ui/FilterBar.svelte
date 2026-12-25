@@ -39,7 +39,7 @@
 		margin-top: 0.375rem;
 		border-radius: 0.875rem;
 		border: 1px solid var(--color-line);
-		background: #fff;
+		background: white;
 		padding: 0.7rem 0.875rem;
 		font-size: 0.875rem;
 		outline: none;
@@ -54,6 +54,6 @@
 	:global(.filter-field > span) {
 		font-size: 0.75rem;
 		font-weight: 600;
-		color: #52625b;
+		color: var(--color-muted);
 	}
 </style>

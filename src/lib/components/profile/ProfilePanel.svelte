@@ -55,7 +55,7 @@
 			<h3 class="font-bold text-ink">Level reputasi</h3>
 			<span class="text-sm font-bold text-brand-700">{user.reputation} / 100</span>
 		</div>
-		<div class="mt-3 h-3 w-full overflow-hidden rounded-full bg-[#e9efec]">
+		<div class="mt-3 h-3 w-full overflow-hidden rounded-full bg-line">
 			<div
 				class="h-full rounded-full bg-gradient-to-r from-brand-500 to-brand-600"
 				style="width: {user.reputation}%"
@@ -69,7 +69,7 @@
 	<Card class="p-5">
 		<h3 class="font-bold text-ink">Pengaturan cepat</h3>
 		<div class="mt-3 space-y-3 text-sm">
-			<p class="text-[#52625b]">Akun & keamanan — ganti password menyusul di iterasi berikutnya.</p>
+			<p class="text-muted">Akun & keamanan — ganti password menyusul di iterasi berikutnya.</p>
 			<form method="POST" action="/logout">
 				<Button type="submit" variant="danger" full>Keluar</Button>
 			</form>
