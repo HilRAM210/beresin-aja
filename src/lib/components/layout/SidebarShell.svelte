@@ -97,7 +97,7 @@
 	{/if}
 
 	<aside
-		class="fixed inset-y-0 left-0 z-60 flex w-[280px] flex-col border-r border-line bg-white transition-transform lg:static lg:translate-x-0 {drawerOpen
+		class="fixed inset-y-0 left-0 z-60 flex w-[280px] flex-col border-r border-line bg-white transition-transform lg:sticky lg:top-0 lg:bottom-auto lg:h-screen lg:translate-x-0 lg:self-start {drawerOpen
 			? 'translate-x-0'
 			: '-translate-x-full'}"
 	>

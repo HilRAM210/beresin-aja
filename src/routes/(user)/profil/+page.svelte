@@ -1,8 +1,11 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
 	import Chip from '#lib/components/ui/Chip.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
+	import Field from '#lib/components/ui/Field.svelte';
+	import { toast } from '#lib/components/ui/toast.svelte';
 	import {
 		Check,
 		ChevronRight,
@@ -23,7 +26,7 @@
 	} from '#lib/utils/format';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 
 	const roleLabels: Record<string, string> = { user: 'Warga', petugas: 'Petugas', admin: 'Admin' };
 	const initials = $derived(
@@ -52,15 +55,31 @@
 
 	const ledgerIcon = (role: string) =>
 		role === 'cleaner' ? Check : role === 'verifier' ? ShieldCheck : role === 'redemption' ? Gift : Sparkles;
+
+	let newPassword = $state('');
+	let confirmPassword = $state('');
+	let showSecrets = $state(false);
+	const mismatch = $derived(confirmPassword.length > 0 && newPassword !== confirmPassword);
+
+	// Sukses → toast; error tetap tampil sebagai banner.
+	$effect(() => {
+		if (form?.ok && form?.message) toast.show(form.message);
+	});
 </script>
 
 <svelte:head>
-	<title>Profil — Beresin Aja</title>
+	<title>Profil - Beresin Aja</title>
 </svelte:head>
 
 <section class="px-5 pt-5">
 	<h2 class="text-2xl font-extrabold text-ink">Profil</h2>
 	<p class="mt-1 text-sm text-muted">Reputasi, poin, dan riwayat kontribusimu.</p>
+
+	{#if form?.message && !form?.ok}
+		<div class="mt-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
+			{form.message}
+		</div>
+	{/if}
 
 	<Card class="mt-5 p-5">
 		<div class="flex items-center gap-4">
@@ -121,15 +140,15 @@
 	<!-- Reputasi -->
 	<Card class="mt-4 p-4">
 		<div class="mb-3 flex items-center justify-between">
-			<h3 class="font-bold text-ink">Level reputasi</h3>
+			<h3 class="font-bold text-ink">Reputasi</h3>
 			<span class="text-sm font-bold text-brand-700">{data.user.reputation} / 100</span>
 		</div>
 		<div class="h-3 w-full overflow-hidden rounded-full bg-[#e9efec]">
 			<div class="h-full rounded-full bg-gradient-to-r from-brand-500 to-brand-600" style={`width:${data.user.reputation}%`}></div>
 		</div>
 		<p class="mt-3 text-xs text-muted">
-			Reputasi naik saat laporanmu tervalidasi bersih, turun jika laporan tidak valid.
-			Verifikator user butuh reputasi memadai untuk check-in.
+			Reputasi naik saat laporanmu dinyatakan bersih, turun bila laporan ditandai tidak sah.
+			Verifikator warga perlu reputasi memadai untuk memverifikasi.
 		</p>
 	</Card>
 
@@ -221,7 +240,7 @@
 	<!-- Pengaturan -->
 	<div class="mt-4">
 		<Card class="p-4">
-			<h3 class="mb-3 font-bold text-ink">Pengaturan cepat</h3>
+			<h3 class="mb-3 font-bold text-ink">Pengaturan</h3>
 			<div class="space-y-1 text-sm">
 				<a href="/profil/riwayat" class="flex w-full items-center justify-between py-2">
 					<span class="text-[#52625b]">Riwayat lengkap</span>
@@ -231,25 +250,99 @@
 					<span class="text-[#52625b]">Tukar poin ke voucher</span>
 					<ChevronRight size={16} class="text-[#7a8a82]" />
 				</a>
-				<details class="py-2">
-					<summary class="flex w-full cursor-pointer list-none items-center justify-between">
-						<span class="text-[#52625b]">Akun &amp; keamanan</span>
-						<Settings size={16} class="text-[#7a8a82]" />
-					</summary>
-					<div class="mt-2 space-y-2 rounded-2xl bg-surface p-3 text-xs text-muted">
-						<p>
-							Masuk sebagai <b class="text-ink">{data.user.email}</b>. Sesi aktif berlaku di perangkat ini.
-							Ganti password / tautkan Google menyusul di iterasi berikutnya.
-						</p>
-					</div>
-				</details>
-				<form method="POST" action="/logout" use:enhance={() => async ({ update }) => { await update(); }}>
-					<button type="submit" class="flex w-full items-center justify-between py-2 text-rose-600">
-						<span>Keluar</span>
-						<LogOut size={16} />
-					</button>
-				</form>
 			</div>
+		</Card>
+	</div>
+
+	<!-- Nama tampilan -->
+	<div class="mt-4">
+		<Card class="p-4">
+			<h3 class="font-bold text-ink">Nama tampilan</h3>
+			<form method="POST" action="?/name" use:enhance class="mt-3">
+				<Field label="Nama" required>
+					<input
+						name="name"
+						type="text"
+						value={data.user.name}
+						minlength="2"
+						maxlength="100"
+						required
+						autocomplete="name"
+					/>
+				</Field>
+				<div class="mt-3">
+					<Button type="submit" size="sm">Simpan Nama</Button>
+				</div>
+			</form>
+		</Card>
+	</div>
+
+	<!-- Kata sandi -->
+	<div class="mt-4">
+		<Card class="p-4">
+			<h3 class="font-bold text-ink">Kata sandi</h3>
+			{#if data.hasPassword}
+				<form method="POST" action="?/password" use:enhance class="mt-3 space-y-3">
+					<Field label="Kata sandi saat ini" required>
+						<input
+							name="currentPassword"
+							type={showSecrets ? 'text' : 'password'}
+							required
+							autocomplete="current-password"
+						/>
+					</Field>
+					<Field label="Kata sandi baru" required hint="Minimal 8 karakter.">
+						<input
+							name="newPassword"
+							type={showSecrets ? 'text' : 'password'}
+							required
+							minlength="8"
+							autocomplete="new-password"
+							bind:value={newPassword}
+						/>
+					</Field>
+					<Field
+						label="Ulangi kata sandi baru"
+						required
+						error={mismatch ? 'Konfirmasi tidak sama.' : undefined}
+					>
+						<input
+							name="confirmPassword"
+							type={showSecrets ? 'text' : 'password'}
+							required
+							minlength="8"
+							autocomplete="new-password"
+							bind:value={confirmPassword}
+						/>
+					</Field>
+					<div class="flex flex-wrap items-center gap-2">
+						<Button type="submit" size="sm" disabled={mismatch}>Ganti Kata Sandi</Button>
+						<Button
+							type="button"
+							variant="secondary"
+							size="sm"
+							onclick={() => (showSecrets = !showSecrets)}
+						>
+							{showSecrets ? 'Sembunyikan' : 'Tampilkan'}
+						</Button>
+					</div>
+				</form>
+			{:else}
+				<p class="mt-3 text-sm text-muted">
+					Akun ini masuk lewat Google, jadi tidak punya kata sandi.
+				</p>
+			{/if}
+		</Card>
+	</div>
+
+	<div class="mt-4">
+		<Card class="p-4">
+			<form method="POST" action="/logout" use:enhance={() => async ({ update }) => { await update(); }}>
+				<button type="submit" class="flex w-full items-center justify-between py-2 text-rose-600">
+					<span>Keluar</span>
+					<LogOut size={16} />
+				</button>
+			</form>
 		</Card>
 	</div>
 </section>

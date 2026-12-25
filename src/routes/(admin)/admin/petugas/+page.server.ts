@@ -1,7 +1,7 @@
-import { fail } from '@sveltejs/kit';
-import { and, count, desc, eq, ne, sql } from 'drizzle-orm';
+import { fail, redirect } from '@sveltejs/kit';
+import { count, desc, eq, sql } from 'drizzle-orm';
 import { db } from '#lib/server/db/index';
-import { auditLog, reports, users, verifications } from '#lib/server/db/schema';
+import { reports, users, verifications } from '#lib/server/db/schema';
 import { requireRole } from '#lib/server/auth/guards';
 import { hashPassword } from '#lib/server/auth/password';
 import { writeAudit } from '#lib/server/services/audit';
@@ -13,7 +13,12 @@ function clean(v: FormDataEntryValue | null) {
 
 export const load: PageServerLoad = async ({ url }) => {
 	const user = requireRole('admin');
-	const selectedId = Number(url.searchParams.get('id')) || null;
+
+	// Kompatibilitas URL lama: /admin/petugas?id=N → halaman detail.
+	const idParam = url.searchParams.get('id');
+	if (idParam && /^\d+$/.test(idParam)) {
+		redirect(303, '/admin/petugas/' + idParam);
+	}
 
 	const rows = await db
 		.select({
@@ -45,7 +50,6 @@ export const load: PageServerLoad = async ({ url }) => {
 
 	return {
 		me: user,
-		selectedId,
 		staff: rows.map((r) => ({
 			...r,
 			activeClaims: claimMap.get(r.id) ?? 0,
@@ -85,79 +89,5 @@ export const actions: Actions = {
 			});
 		});
 		return { ok: true, message: `${role === 'admin' ? 'Admin' : 'Petugas'} berhasil ditambahkan.` };
-	},
-
-	update: async ({ request }) => {
-		const actor = requireRole('admin');
-		const form = await request.formData();
-		const id = Number(form.get('id'));
-		const name = clean(form.get('name'));
-		const area = clean(form.get('area')) || null;
-		if (!id || !name) return fail(400, { message: 'Data tidak valid.' });
-
-		const [before] = await db.select().from(users).where(eq(users.id, id)).limit(1);
-		if (!before || (before.role !== 'petugas' && before.role !== 'admin')) {
-			return fail(404, { message: 'Akun petugas atau admin tidak ditemukan.' });
-		}
-		const [after] = await db
-			.update(users)
-			.set({ name, area, updatedAt: new Date() })
-			.where(eq(users.id, id))
-			.returning();
-		await db.transaction(async (tx) => {
-			await writeAudit(tx, {
-				actorId: actor.id,
-				action: 'UPDATE_PETUGAS',
-				entity: 'user',
-				entityId: String(id),
-				before: { name: before.name, area: before.area, role: before.role, isBlocked: before.isBlocked },
-				after: { name: after.name, area: after.area, role: after.role, isBlocked: after.isBlocked }
-			});
-		});
-		return { ok: true, message: 'Data akun diperbarui.' };
-	},
-
-	toggleBlock: async ({ request }) => {
-		const actor = requireRole('admin');
-		const form = await request.formData();
-		const id = Number(form.get('id'));
-		const reason = clean(form.get('reason'));
-		if (!id) return fail(400, { message: 'Data tidak valid.' });
-		if (!reason) return fail(400, { message: 'Alasan wajib diisi.' });
-
-		const [target] = await db.select().from(users).where(eq(users.id, id)).limit(1);
-		if (!target || (target.role !== 'petugas' && target.role !== 'admin')) {
-			return fail(404, { message: 'Akun tidak ditemukan.' });
-		}
-
-		const nextBlocked = !target.isBlocked;
-		if (nextBlocked) {
-			// guard min 1 active admin / self last
-			if (target.role === 'admin') {
-				const [activeAdmins] = await db
-					.select({ total: count() })
-					.from(users)
-					.where(and(eq(users.role, 'admin'), eq(users.isBlocked, false)));
-				if (Number(activeAdmins.total) <= 1) {
-					return fail(400, { message: 'Selalu harus ada minimal satu admin aktif.' });
-				}
-				if (target.id === actor.id) {
-					return fail(400, { message: 'Kamu tidak bisa memblokir akunmu sendiri.' });
-				}
-			}
-		}
-
-		await db.transaction(async (tx) => {
-			await tx.update(users).set({ isBlocked: nextBlocked, updatedAt: new Date() }).where(eq(users.id, id));
-			await writeAudit(tx, {
-				actorId: actor.id,
-				action: nextBlocked ? 'BLOCK_USER' : 'UNBLOCK_USER',
-				entity: 'user',
-				entityId: String(id),
-				before: { isBlocked: target.isBlocked, role: target.role, name: target.name, email: target.email },
-				after: { isBlocked: nextBlocked, role: target.role, name: target.name, email: target.email, reason }
-			});
-		});
-		return { ok: true, message: nextBlocked ? 'Akun diblokir.' : 'Blokir akun dibuka.' };
 	}
 };

@@ -3,7 +3,7 @@
 	import ProfilePanel from '#lib/components/profile/ProfilePanel.svelte';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 </script>
 
 <svelte:head>
@@ -12,5 +12,5 @@
 
 <div class="space-y-5">
 	<PageHeader eyebrow="Akun" title="Profil" subtitle="Identitas akun dan reputasimu." />
-	<ProfilePanel user={data.user} />
+	<ProfilePanel user={data.user} hasPassword={data.hasPassword} {form} />
 </div>
