@@ -52,12 +52,13 @@
 				</div>
 			</div>
 			<div class="flex items-center gap-2">
-				<button
+				<a
+					href="/notifikasi"
 					class="flex h-10 w-10 items-center justify-center rounded-xl border border-[#e4ece8] bg-white text-[#52625b]"
 					aria-label="Notifikasi"
 				>
 					<Bell size={20} />
-				</button>
+				</a>
 				<a
 					href="/profil"
 					class="flex h-10 w-10 items-center justify-center rounded-xl border border-brand-200 bg-brand-100 text-sm font-extrabold text-brand-800"
