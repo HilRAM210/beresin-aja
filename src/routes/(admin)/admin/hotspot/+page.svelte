@@ -5,10 +5,42 @@
 	import TableShell from '#lib/components/ui/TableShell.svelte';
 	import EmptyState from '#lib/components/ui/EmptyState.svelte';
 	import MapView from '#lib/components/map/MapView.svelte';
+	import Button from '#lib/components/ui/Button.svelte';
 	import { Calendar, Flame, MapPin, Repeat } from '@lucide/svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+
+	function exportCsv() {
+		const header = [
+			'place_label',
+			'lat',
+			'lng',
+			'recurrence',
+			'first_seen',
+			'last_seen',
+			'related_report_id'
+		];
+		const rows = data.hotspots.map((h) => [
+			h.placeLabel ?? '',
+			h.lat ?? '',
+			h.lng ?? '',
+			h.total,
+			h.firstSeen ? new Date(h.firstSeen as any).toISOString() : '',
+			h.lastSeen ? new Date(h.lastSeen as any).toISOString() : '',
+			h.relatedReportId ?? ''
+		]);
+		const csv = [header, ...rows]
+			.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+			.join('\n');
+		const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = 'hotspot-recurrence.csv';
+		a.click();
+		URL.revokeObjectURL(url);
+	}
 
 	const pins = $derived(
 		data.hotspots
@@ -81,6 +113,9 @@
 		tone="rose"
 		bodyClass="px-0 pt-2 pb-0"
 	>
+		{#snippet action()}
+			<Button type="button" variant="secondary" size="sm" onclick={exportCsv}>Ekspor CSV</Button>
+		{/snippet}
 		<TableShell bare stickyFirst>
 			<table>
 				<thead>
