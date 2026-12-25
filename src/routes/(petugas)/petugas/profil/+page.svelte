@@ -7,10 +7,10 @@
 </script>
 
 <svelte:head>
-	<title>Profil Petugas — Beresin Aja</title>
+	<title>Profil Petugas - Beresin Aja</title>
 </svelte:head>
 
 <div class="space-y-5">
-	<PageHeader eyebrow="Akun" title="Profil" subtitle="Informasi akun dan reputasi." />
+	<PageHeader eyebrow="Akun" title="Profil" subtitle="Identitas akun dan reputasimu." />
 	<ProfilePanel user={data.user} />
 </div>

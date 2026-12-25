@@ -51,32 +51,32 @@ export const load: PageServerLoad = async () => {
 
 		if (isReporter) {
 			if (r.status === 'verified_clean')
-				items.push({ id: `rep-clean-${r.id}-${r.updatedAt.getTime()}`, title: `Laporan #${r.id} terverifikasi bersih`, body: `"${r.title}" — poin pelapor cair${r.autoVerified ? ' (auto-verify)' : ''}.`, at: r.updatedAt, tone: 'brand', href });
+				items.push({ id: `rep-clean-${r.id}-${r.updatedAt.getTime()}`, title: `Laporan #${r.id} selesai`, body: `"${r.title}" sudah dinyatakan bersih. Poin pelapor sudah masuk.${r.autoVerified ? ' Verifikasi dilakukan otomatis.' : ''}`, at: r.updatedAt, tone: 'brand', href });
 			else if (r.status === 'invalid')
-				items.push({ id: `rep-invalid-${r.id}-${r.updatedAt.getTime()}`, title: `Laporan #${r.id} ditandai tidak valid`, body: `"${r.title}" — poin pelapor dibatalkan, reputasi turun.`, at: r.updatedAt, tone: 'rose', href });
+				items.push({ id: `rep-invalid-${r.id}-${r.updatedAt.getTime()}`, title: `Laporan #${r.id} ditolak`, body: `"${r.title}" ditandai tidak sah. Poin dibatalkan dan reputasi berkurang.`, at: r.updatedAt, tone: 'rose', href });
 			else if (r.status === 'valid')
-				items.push({ id: `rep-valid-${r.id}-${r.updatedAt.getTime()}`, title: `Laporan #${r.id} divalidasi petugas`, body: `"${r.title}" — menunggu pembersih. Poin masih pending.`, at: r.updatedAt, tone: 'amber', href });
+				items.push({ id: `rep-valid-${r.id}-${r.updatedAt.getTime()}`, title: `Laporan #${r.id} diterima`, body: `"${r.title}" sudah disetujui petugas dan menunggu pembersih. Poin masih menunggu.`, at: r.updatedAt, tone: 'amber', href });
 			else if (r.status === 'claimed')
-				items.push({ id: `rep-claimed-${r.id}-${r.updatedAt.getTime()}`, title: `Laporan #${r.id} sedang dibersihkan`, body: `"${r.title}" — sudah di-claim pembersih.`, at: r.updatedAt, tone: 'violet', href });
+				items.push({ id: `rep-claimed-${r.id}-${r.updatedAt.getTime()}`, title: `Laporan #${r.id} sedang dibersihkan`, body: `"${r.title}" sudah diklaim pembersih.`, at: r.updatedAt, tone: 'violet', href });
 			else if (r.status === 'cleaned' || r.status === 'overdue_verification')
-				items.push({ id: `rep-cleaned-${r.id}-${r.updatedAt.getTime()}`, title: `Laporan #${r.id} menunggu verifikasi`, body: `"${r.title}" — foto after sudah diunggah.`, at: r.updatedAt, tone: 'amber', href });
+				items.push({ id: `rep-cleaned-${r.id}-${r.updatedAt.getTime()}`, title: `Laporan #${r.id} menunggu verifikasi`, body: `"${r.title}" bukti kebersihannya sudah diunggah.`, at: r.updatedAt, tone: 'amber', href });
 			else if (r.status === 'reported')
-				items.push({ id: `rep-reported-${r.id}-${r.updatedAt.getTime()}`, title: `Laporan #${r.id} terkirim`, body: `"${r.title}" — menunggu triage petugas.`, at: r.updatedAt, tone: 'sky', href });
+				items.push({ id: `rep-reported-${r.id}-${r.updatedAt.getTime()}`, title: `Laporan #${r.id} terkirim`, body: `"${r.title}" menunggu pemeriksaan petugas.`, at: r.updatedAt, tone: 'sky', href });
 		}
 		if (isCleaner) {
 			if (r.status === 'verified_clean')
-				items.push({ id: `cln-clean-${r.id}-${r.updatedAt.getTime()}`, title: `Poin pembersih laporan #${r.id} cair`, body: `"${r.title}" — ${r.autoVerified ? 'verifikasi otomatis (sebagian menunggu audit admin)' : 'terverifikasi bersih'}.`, at: r.updatedAt, tone: 'brand', href });
+				items.push({ id: `cln-clean-${r.id}-${r.updatedAt.getTime()}`, title: `Poin pembersih laporan #${r.id} masuk`, body: `"${r.title}" dinyatakan bersih.${r.autoVerified ? ' Sebagian poin menunggu pemeriksaan admin.' : ''}`, at: r.updatedAt, tone: 'brand', href });
 			else if (r.status === 'cleaned')
-				items.push({ id: `cln-cleaned-${r.id}-${r.updatedAt.getTime()}`, title: `Foto after laporan #${r.id} terunggah`, body: `"${r.title}" — menunggu verifikasi. Poin pembersih masih pending.`, at: r.updatedAt, tone: 'amber', href });
+				items.push({ id: `cln-cleaned-${r.id}-${r.updatedAt.getTime()}`, title: `Bukti laporan #${r.id} terunggah`, body: `"${r.title}" menunggu verifikasi. Poin pembersih masih menunggu.`, at: r.updatedAt, tone: 'amber', href });
 			else if (r.status === 'overdue_verification')
-				items.push({ id: `cln-overdue-${r.id}-${r.updatedAt.getTime()}`, title: `Laporan #${r.id} overdue verifikasi`, body: `"${r.title}" — masuk antrian prioritas petugas; poinmu tetap aman.`, at: r.updatedAt, tone: 'rose', href });
+				items.push({ id: `cln-overdue-${r.id}-${r.updatedAt.getTime()}`, title: `Laporan #${r.id} lewat tenggat verifikasi`, body: `"${r.title}" masuk antrean prioritas petugas. Poinmu tetap aman.`, at: r.updatedAt, tone: 'rose', href });
 			else if (r.status === 'claimed')
-				items.push({ id: `cln-claimed-${r.id}-${r.updatedAt.getTime()}`, title: `Kamu memegang claim laporan #${r.id}`, body: `"${r.title}" — unggah foto before pembersih lalu after di lokasi.`, at: r.updatedAt, tone: 'violet', href });
+				items.push({ id: `cln-claimed-${r.id}-${r.updatedAt.getTime()}`, title: `Laporan #${r.id} jadi tanggung jawabmu`, body: `"${r.title}" unggah foto sebelum dan sesudah di lokasi.`, at: r.updatedAt, tone: 'violet', href });
 			else if (r.status === 'valid')
-				items.push({ id: `cln-rejected-${r.id}-${r.updatedAt.getTime()}`, title: `Bukti after laporan #${r.id} ditolak`, body: `"${r.title}" — kembali terbuka untuk diklaim ulang.`, at: r.updatedAt, tone: 'rose', href });
+				items.push({ id: `cln-rejected-${r.id}-${r.updatedAt.getTime()}`, title: `Bukti laporan #${r.id} ditolak`, body: `"${r.title}" kembali terbuka untuk dibersihkan.`, at: r.updatedAt, tone: 'rose', href });
 		}
 		if (isVerifier && r.status === 'verified_clean')
-			items.push({ id: `ver-clean-${r.id}-${r.updatedAt.getTime()}`, title: `Poin verifikator laporan #${r.id} cair`, body: `"${r.title}" — terima kasih sudah memverifikasi.`, at: r.updatedAt, tone: 'sky', href });
+			items.push({ id: `ver-clean-${r.id}-${r.updatedAt.getTime()}`, title: `Poin verifikator laporan #${r.id} masuk`, body: `"${r.title}" selesai diverifikasi. Terima kasih.`, at: r.updatedAt, tone: 'sky', href });
 	}
 
 	items.sort((a, b) => b.at.getTime() - a.at.getTime());

@@ -54,7 +54,7 @@ export async function triageReport(
 		if (input.decision === 'valid') {
 			if (input.bracketManual != null) {
 				if (!isBracket(input.bracketManual)) {
-					throw new DomainError('invalid_bracket', 'Pilihan bracket tidak valid.', 400);
+					throw new DomainError('invalid_bracket', 'Tingkat volume tidak dikenal.', 400);
 				}
 				if (!report.needsManualBracket) {
 					throw new DomainError(
@@ -87,7 +87,7 @@ export async function triageReport(
 		} else {
 			const reason = input.reason?.trim() ?? '';
 			if (reason.length < 3) {
-				throw new DomainError('reason_required', 'Alasan INVALID wajib diisi (min. 3 karakter).', 400);
+				throw new DomainError('reason_required', 'Alasan penolakan wajib diisi, minimal 3 karakter.', 400);
 			}
 			await tx.update(reports).set(patch).where(eq(reports.id, reportId));
 
@@ -129,7 +129,7 @@ export async function setManualBracket(
 	bracket: Bracket
 ): Promise<void> {
 	assertPetugas(actor, 'mengisi bracket manual');
-	if (!isBracket(bracket)) throw new DomainError('invalid_bracket', 'Pilihan bracket tidak valid.', 400);
+	if (!isBracket(bracket)) throw new DomainError('invalid_bracket', 'Tingkat volume tidak dikenal.', 400);
 	const now = new Date();
 
 	await db.transaction(async (tx) => {
@@ -143,7 +143,7 @@ export async function setManualBracket(
 			);
 		}
 		if (!report.needsManualBracket) {
-			throw new DomainError('not_needed', 'Laporan ini tidak membutuhkan bracket manual.', 400);
+			throw new DomainError('not_needed', 'Laporan ini sudah punya tingkat volume.', 400);
 		}
 		await tx
 			.update(reports)

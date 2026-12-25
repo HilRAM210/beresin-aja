@@ -94,7 +94,7 @@ export function canClaim(ctx: ClaimContext): { ok: true } | { ok: false; code: s
 			code: report.status === 'claimed' ? 'already_claimed' : 'invalid_status',
 			message:
 				report.status === 'claimed'
-					? 'Sudah di-claim, cari yang lain.'
+					? 'Laporan sudah diklaim orang lain. Cari laporan lain.'
 					: 'Laporan ini tidak bisa diklaim saat ini.'
 		};
 	}
@@ -102,7 +102,7 @@ export function canClaim(ctx: ClaimContext): { ok: true } | { ok: false; code: s
 		return {
 			ok: false,
 			code: 'self_claim',
-			message: 'Kamu tidak bisa meng-claim laporan milik sendiri.'
+			message: 'Kamu tidak bisa mengklaim laporan milik sendiri.'
 		};
 	}
 	return { ok: true };
@@ -175,7 +175,7 @@ export function canVerify(
 		return {
 			ok: false,
 			code: 'checkin_required',
-			message: 'Check-in GPS di lokasi diperlukan untuk memverifikasi.'
+			message: 'Kamu harus berada di lokasi laporan untuk memverifikasi.'
 		};
 	}
 	if (distanceM > config.verifier_checkin_radius_m) {

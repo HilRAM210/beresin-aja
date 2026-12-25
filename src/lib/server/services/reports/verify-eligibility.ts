@@ -28,19 +28,22 @@ export function explainUserVerifyEligibility(params: {
 	if (actor.reputation < checkinConfig.minReputation) {
 		return {
 			ok: false,
-			message: `Reputasi minimal ${checkinConfig.minReputation} untuk memverifikasi (reputasimu ${actor.reputation}).`
+			message: `Reputasi minimal ${checkinConfig.minReputation} untuk memverifikasi. Reputasimu saat ini ${actor.reputation}.`
 		};
 	}
 	if (distanceM == null) {
-		return { ok: false, message: 'Aktifkan GPS untuk check-in di lokasi.' };
+		return { ok: false, message: 'Aktifkan lokasi perangkat untuk memverifikasi.' };
 	}
 	if (distanceM > checkinConfig.maxDistanceM) {
-		return { ok: false, message: 'Jarakmu terlalu jauh dari titik laporan (maks. 5 km).' };
+		return {
+			ok: false,
+			message: `Jarakmu terlalu jauh dari titik laporan (maksimal ${Math.round(checkinConfig.maxDistanceM / 1000)} km).`
+		};
 	}
 	if (distanceM > checkinConfig.checkinRadiusM) {
 		return {
 			ok: false,
-			message: `Kamu harus berada dalam radius ${checkinConfig.checkinRadiusM} m dari titik laporan untuk check-in.`
+			message: `Kamu harus berada dalam radius ${checkinConfig.checkinRadiusM} m dari titik laporan untuk memverifikasi.`
 		};
 	}
 	return { ok: true };

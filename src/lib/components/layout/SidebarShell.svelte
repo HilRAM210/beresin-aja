@@ -1,24 +1,22 @@
 <script lang="ts">
 	import type { Component, Snippet } from 'svelte';
 	import { page } from '$app/state';
-	import {
-		Bell,
-		ChevronDown,
-		ChevronRight,
-		Leaf,
-		LogOut,
-		Menu,
-		Search,
-		User,
-		X
-	} from '@lucide/svelte';
+	import { ChevronDown, ChevronRight, Leaf, LogOut, Menu, User, X } from '@lucide/svelte';
 
-	type NavItem = { href: string; label: string; icon: Component; badge?: string };
+	type NavItem = {
+		href: string;
+		label: string;
+		icon: Component;
+		badge?: string;
+		/** Daftar path persis yang membuat item ini aktif (selain `href` itu sendiri). */
+		activeOn?: string[];
+	};
 	type NavGroup = { label: string; items: NavItem[] };
 
 	let {
 		nav,
 		groups,
+		bottomNav,
 		panelLabel = 'Panel',
 		userName = 'Admin',
 		userRole = 'Admin',
@@ -28,6 +26,11 @@
 	}: {
 		nav?: NavItem[];
 		groups?: NavGroup[];
+		/**
+		 * Item navigasi bawah untuk layar kecil (opsional). Saat diisi, hamburger
+		 * drawer disembunyikan di mobile — semua menu terjangkau 1 tap.
+		 */
+		bottomNav?: NavItem[];
 		panelLabel?: string;
 		userName?: string;
 		userRole?: string;
@@ -62,8 +65,9 @@
 	);
 	const allItems = $derived(sections.flatMap((s) => s.items));
 
-	function isActive(href: string): boolean {
+	function isActive(href: string, activeOn?: string[]): boolean {
 		const p = page.url.pathname;
+		if (activeOn?.some((a) => p === a)) return true;
 		if (href === '/admin' || href === '/petugas') return p === href;
 		return p === href || p.startsWith(href + '/');
 	}
@@ -123,7 +127,10 @@
 					{#each section.items as item (item.href)}
 						<a
 							href={item.href}
-							class="flex w-full items-center gap-3 rounded-[14px] px-3.5 py-3 text-sm font-semibold transition-all {isActive(item.href)
+							class="flex w-full items-center gap-3 rounded-[14px] px-3.5 py-3 text-sm font-semibold transition-all {isActive(
+								item.href,
+								item.activeOn
+							)
 								? 'bg-brand-600 text-white shadow-[0_8px_18px_rgba(22,138,77,.20)]'
 								: 'text-muted hover:bg-mist hover:text-ink'}"
 							onclick={() => (drawerOpen = false)}
@@ -155,28 +162,22 @@
 		<header class="sticky top-0 z-30 border-b border-line bg-shell/90 backdrop-blur">
 			<div class="flex items-center justify-between gap-4 px-5 py-3 lg:px-8">
 				<div class="flex min-w-0 items-center gap-3">
-					<button
-						class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-white text-muted lg:hidden"
-						onclick={() => (drawerOpen = true)}
-						aria-label="Buka menu"
-					>
-						<Menu size={20} />
-					</button>
+					{#if !bottomNav}
+						<button
+							class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-white text-muted lg:hidden"
+							onclick={() => (drawerOpen = true)}
+							aria-label="Buka menu"
+						>
+							<Menu size={20} />
+						</button>
+					{/if}
 					<nav aria-label="Breadcrumb" class="flex min-w-0 items-center gap-1.5">
-						<span class="shrink-0 text-xs font-semibold text-muted">{panelLabel}</span>
-						<ChevronRight size={13} class="shrink-0 text-muted" />
+						<span class="hidden shrink-0 text-xs font-semibold text-muted sm:inline">{panelLabel}</span>
+						<ChevronRight size={13} class="hidden shrink-0 text-muted sm:inline" />
 						<span class="truncate text-sm font-extrabold text-ink">{pageTitle}</span>
 					</nav>
 				</div>
 				<div class="flex items-center gap-3">
-					<div class="hidden h-12 w-[280px] items-center rounded-2xl border border-line bg-white px-4 md:flex xl:w-[340px]">
-						<Search size={18} class="shrink-0 text-muted" />
-						<input class="w-full bg-transparent px-3 text-sm text-ink outline-none placeholder:text-muted" placeholder="Cari laporan, user, voucher..." />
-					</div>
-					<div class="relative flex h-11 w-11 items-center justify-center rounded-2xl border border-line bg-white text-muted" aria-label="Notifikasi">
-						<Bell size={20} />
-						<span class="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
-					</div>
 					<div class="relative" bind:this={userMenuEl}>
 						<button
 							type="button"
@@ -238,8 +239,32 @@
 				</div>
 			</div>
 		</header>
-		<main class="px-5 py-6 lg:px-8 lg:py-8">
+		<main class="px-5 py-6 {bottomNav ? 'pb-28 lg:pb-8' : ''} lg:px-8 lg:py-8">
 			{@render children?.()}
 		</main>
 	</div>
+
+	{#if bottomNav}
+		<nav
+			class="fixed bottom-0 left-0 z-40 w-full border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur lg:hidden"
+			aria-label="Navigasi utama"
+		>
+			<div class="flex">
+				{#each bottomNav as item (item.href)}
+					<a
+						href={item.href}
+						class="flex min-h-11 flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-semibold {isActive(
+							item.href,
+							item.activeOn
+						)
+							? 'text-brand-600'
+							: 'text-muted'}"
+					>
+						<item.icon size={22} />
+						<span>{item.label}</span>
+					</a>
+				{/each}
+			</div>
+		</nav>
+	{/if}
 </div>

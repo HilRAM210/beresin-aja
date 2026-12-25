@@ -43,10 +43,10 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const reportId = Number(form.get('reportId'));
 		const bracketRaw = clean(form.get('bracketManual'));
-		if (!reportId) return fail(400, { message: 'Laporan tidak valid.' });
+		if (!reportId) return fail(400, { message: 'Data laporan tidak ditemukan.' });
 		let bracketManual: 'ringan' | 'sedang' | 'berat' | null = null;
 		if (bracketRaw) {
-			if (!isBracket(bracketRaw)) return fail(400, { message: 'Bracket tidak valid.' });
+			if (!isBracket(bracketRaw)) return fail(400, { message: 'Tingkat volume tidak dikenal.' });
 			bracketManual = bracketRaw;
 		}
 
@@ -55,7 +55,7 @@ export const actions: Actions = {
 				decision: 'valid',
 				bracketManual
 			});
-			return { ok: true, message: 'Laporan ditandai VALID dan terbuka untuk diklaim.' };
+			return { ok: true, message: 'Laporan ditandai sah dan terbuka untuk diklaim.' };
 		} catch (err) {
 			return failFromError(err);
 		}
@@ -67,11 +67,11 @@ export const actions: Actions = {
 		const reportId = Number(form.get('reportId'));
 		const reason = clean(form.get('reason'));
 		const note = clean(form.get('note'));
-		if (!reportId) return fail(400, { message: 'Laporan tidak valid.' });
-		if (reason.length < 3) return fail(400, { message: 'Alasan INVALID wajib diisi.' });
+		if (!reportId) return fail(400, { message: 'Data laporan tidak ditemukan.' });
+		if (reason.length < 3) return fail(400, { message: 'Alasan penolakan wajib diisi.' });
 		try {
 			await triageReport(actor, reportId, { decision: 'invalid', reason, note });
-			return { ok: true, message: 'Laporan ditandai INVALID. Poin pelapor dibatalkan.' };
+			return { ok: true, message: 'Laporan ditandai tidak sah. Poin pelapor dibatalkan.' };
 		} catch (err) {
 			return failFromError(err);
 		}
@@ -82,10 +82,10 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const reportId = Number(form.get('reportId'));
 		const bracket = clean(form.get('bracketManual'));
-		if (!reportId || !isBracket(bracket)) return fail(400, { message: 'Bracket tidak valid.' });
+		if (!reportId || !isBracket(bracket)) return fail(400, { message: 'Tingkat volume tidak dikenal.' });
 		try {
 			await setManualBracket(actor, reportId, bracket);
-			return { ok: true, message: 'Bracket manual disimpan sebagai estimasi AI pengganti.' };
+			return { ok: true, message: 'Tingkat volume disimpan sebagai estimasi pengganti.' };
 		} catch (err) {
 			if (err instanceof DomainError && isDomainError(err)) return failFromError(err);
 			throw err;

@@ -20,10 +20,13 @@ export const actions: Actions = {
 		const actor = requireRole('petugas');
 		const form = await request.formData();
 		const reportId = Number(form.get('reportId'));
-		if (!reportId) return fail(400, { message: 'Laporan tidak valid.' });
+		if (!reportId) return fail(400, { message: 'Data laporan tidak ditemukan.' });
 		try {
 			const out = await claimReport(actor, reportId);
-			return { ok: true, message: `Laporan #${out.reportId} berhasil diklaim.` };
+			return {
+				ok: true,
+				message: `Laporan #${out.reportId} berhasil diklaim. Selesaikan sebelum batas klaim berakhir.`
+			};
 		} catch (err) {
 			if (isDomainError(err)) return fail(err.status, { message: err.message });
 			throw err;

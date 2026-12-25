@@ -57,7 +57,7 @@ export async function claimReport(
 
 		if (updated.length === 0) {
 			// kalah race dengan claim lain
-			throw new DomainError('already_claimed', 'Sudah di-claim, cari yang lain.', 409);
+			throw new DomainError('already_claimed', 'Laporan sudah diklaim orang lain. Cari laporan lain.', 409);
 		}
 
 		await writeAudit(tx, {

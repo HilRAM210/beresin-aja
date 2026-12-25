@@ -56,7 +56,7 @@ export async function uploadCleanerPhotos(
 		);
 	}
 	if (photos.length === 0) {
-		throw new DomainError('photo_required', 'Minimal 1 foto wajib diunggah.', 422);
+		throw new DomainError('photo_required', 'Unggah minimal satu foto.', 422);
 	}
 
 	const [report] = await db.select().from(reports).where(eq(reports.id, reportId)).limit(1);
@@ -70,11 +70,11 @@ export async function uploadCleanerPhotos(
 		);
 	}
 	if (report.claimedBy !== actor.id) {
-		throw new DomainError('not_claim_holder', 'Hanya pemegang claim yang bisa mengunggah foto.', 403);
+		throw new DomainError('not_claim_holder', 'Hanya pembersih laporan ini yang bisa mengunggah foto.', 403);
 	}
 	const now = new Date();
 	if (report.claimedExpiresAt && report.claimedExpiresAt.getTime() < now.getTime()) {
-		throw new DomainError('claim_expired', 'Claim sudah kedaluwarsa. Laporan kembali ke daftar VALID.', 409);
+		throw new DomainError('claim_expired', 'Batas klaim sudah lewat. Laporan kembali ke antrean untuk dibersihkan.', 409);
 	}
 
 	// batas multifoto per stage (foto lama + baru)
@@ -115,7 +115,7 @@ export async function uploadCleanerPhotos(
 			throw new DomainError('photo_too_large', `Ukuran foto maksimal ${maxSizeMb} MB.`, 422);
 		}
 		if (!photo.gps || !Number.isFinite(photo.gps.lat) || !Number.isFinite(photo.gps.lng)) {
-			throw new DomainError('photo_gps_missing', 'Lokasi GPS tidak terbaca. Aktifkan lokasi lalu ambil ulang foto.', 422);
+			throw new DomainError('photo_gps_missing', 'Lokasi perangkat tidak terbaca. Aktifkan lokasi, lalu ambil ulang foto.', 422);
 		}
 		const dist = distanceMeters(photo.gps, { lat: report.lat, lng: report.lng });
 		if (dist > photoRadiusM) {

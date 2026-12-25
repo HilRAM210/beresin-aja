@@ -39,14 +39,14 @@ export const actions: Actions = {
 		const bracketRaw = clean(form.get('bracketFinal'));
 		const note = clean(form.get('note'));
 
-		if (!reportId) return fail(400, { message: 'Laporan tidak valid.' });
+		if (!reportId) return fail(400, { message: 'Data laporan tidak ditemukan.' });
 		if (result !== 'clean' && result !== 'rejected_after') {
-			return fail(400, { message: 'Hasil verifikasi tidak valid.' });
+			return fail(400, { message: 'Keputusan verifikasi tidak dikenal.' });
 		}
 		let bracketFinal: 'ringan' | 'sedang' | 'berat' | null = null;
 		if (bracketRaw) {
 			if (!isBracket(bracketRaw)) {
-				return fail(400, { message: 'Bracket final tidak valid.' });
+				return fail(400, { message: 'Tingkat volume tidak dikenal.' });
 			}
 			bracketFinal = bracketRaw;
 		}
@@ -61,8 +61,10 @@ export const actions: Actions = {
 				ok: true,
 				message:
 					out.result === 'clean'
-						? `Laporan terverifikasi bersih${out.selfVerify ? ' (self-verify petugas)' : ''}. Poin pending sudah dicairkan.`
-						: 'Laporan ditolak: kembali ke daftar VALID, poin pembersih dibatalkan.'
+						? out.selfVerify
+							? 'Keputusan tersimpan: laporan dinyatakan bersih (verifikasi oleh pembersih yang sama). Poin tertunda sudah dicairkan.'
+							: 'Keputusan tersimpan: laporan dinyatakan bersih. Poin tertunda sudah dicairkan.'
+						: 'Bukti ditolak. Laporan kembali ke antrean pembersihan dan poin pembersih dibatalkan.'
 			};
 		} catch (err) {
 			if (isDomainError(err)) return fail(err.status, { message: err.message });

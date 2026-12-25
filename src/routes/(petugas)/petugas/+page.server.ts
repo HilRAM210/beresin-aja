@@ -2,7 +2,6 @@ import { requireRole } from '#lib/server/auth/guards';
 import {
 	getPetugasStats,
 	listMapReports,
-	listMyTasks,
 	listTriageQueue,
 	listVerificationQueue
 } from '#lib/server/services/reports/queries';
@@ -10,11 +9,10 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async () => {
 	const actor = requireRole('petugas');
-	const [stats, triageQueue, verificationQueue, myTasks, mapReports] = await Promise.all([
+	const [stats, triageQueue, verificationQueue, mapReports] = await Promise.all([
 		getPetugasStats(actor.id),
 		listTriageQueue(),
 		listVerificationQueue(),
-		listMyTasks(actor.id),
 		listMapReports()
 	]);
 
@@ -33,7 +31,7 @@ export const load: PageServerLoad = async () => {
 		priority.push({
 			id: v.id,
 			title: v.title,
-			label: `Overdue · ${v.overdueHours} jam`,
+			label: `Lewat batas verifikasi ${v.overdueHours} jam`,
 			sub: `Pembersih: ${v.cleanerName ?? '-'}`,
 			href: `/petugas/verifikasi?id=${v.id}`,
 			urgent: true,
@@ -44,7 +42,7 @@ export const load: PageServerLoad = async () => {
 		priority.push({
 			id: t.id,
 			title: t.title,
-			label: 'Lewat SLA triage',
+			label: 'Lewat batas triase',
 			sub: `Pelapor: ${t.reporterName}`,
 			href: `/petugas/triage?id=${t.id}`,
 			urgent: true,
@@ -55,7 +53,7 @@ export const load: PageServerLoad = async () => {
 		priority.push({
 			id: v.id,
 			title: v.title,
-			label: 'Lewat deadline',
+			label: 'Lewat batas verifikasi',
 			sub: `Pembersih: ${v.cleanerName ?? '-'}`,
 			href: `/petugas/verifikasi?id=${v.id}`,
 			urgent: false,
@@ -67,16 +65,13 @@ export const load: PageServerLoad = async () => {
 		id: r.id,
 		lat: r.lat,
 		lng: r.lng,
-		title: `#${r.id} ${r.title}`,
+		title: `Laporan #${r.id} ${r.title}`,
 		status: r.status as string
 	}));
 
 	return {
 		user: actor,
 		stats,
-		triageNewest: triageQueue.slice(0, 5),
-		verificationLatest: verificationQueue.slice(0, 3),
-		myTasks: myTasks.slice(0, 4),
 		priority: priority.slice(0, 8),
 		pins
 	};

@@ -2,8 +2,8 @@ import { enhance, type SubmitFunction } from '$app/forms';
 import { toast } from '#lib/components/ui/toast.svelte';
 
 /**
- * Ubah hasil `type: 'error'` dari `enhance` jadi pesan yang bisa ditindaklanjuti.
- * (403 biasanya CSRF/origin mismatch, 413 berarti body melebihi BODY_SIZE_LIMIT adapter-node.)
+ * Ubah hasil `type: 'error'` dari `enhance` jadi pesan yang bisa ditindaklanjuti
+ * tanpa membocorkan detail teknis server ke pengguna.
  */
 export function describeActionResultError(
 	result: { status?: number; error?: unknown },
@@ -14,10 +14,10 @@ export function describeActionResultError(
 			? result.error
 			: ((result.error as { message?: string } | undefined)?.message ?? '');
 	if (result.status === 403 || /cross-site|forbidden/i.test(raw)) {
-		return 'Permintaan ditolak server (403). Pastikan ORIGIN di .env sama dengan domain yang sedang dibuka.';
+		return 'Sesi atau koneksi tidak valid. Muat ulang halaman, lalu coba lagi.';
 	}
 	if (result.status === 413 || /payload too large|body size|413/i.test(raw)) {
-		return 'Ukuran unggahan terlalu besar untuk server. Kurangi jumlah/ukuran foto atau naikkan BODY_SIZE_LIMIT.';
+		return 'Ukuran unggahan melebihi batas server. Kurangi ukuran atau jumlah foto, lalu coba lagi.';
 	}
 	if (raw && !/^internal error$/i.test(raw)) return raw;
 	return fallback;

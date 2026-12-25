@@ -49,7 +49,7 @@ export async function verifyReport(
 	input: VerifyInput
 ): Promise<VerifyOutput> {
 	if (input.result !== 'clean' && input.result !== 'rejected_after') {
-		throw new DomainError('invalid_result', 'Hasil verifikasi tidak valid.', 400);
+		throw new DomainError('invalid_result', 'Keputusan verifikasi tidak dikenal.', 400);
 	}
 
 	// Ambil config di luar transaksi (cache)

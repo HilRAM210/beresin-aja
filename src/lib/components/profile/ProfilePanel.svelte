@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Button from '#lib/components/ui/Button.svelte';
 	import Card from '#lib/components/ui/Card.svelte';
+	import { roleLabel } from '#lib/labels';
 
 	let {
 		user
@@ -13,10 +14,12 @@
 		};
 	} = $props();
 
-	const roleLabels: Record<string, string> = {
-		user: 'Warga',
-		petugas: 'Petugas',
-		admin: 'Admin'
+	/** Penjelasan reputasi disesuaikan per peran — warga & petugas punya mekanisme berbeda. */
+	const REPUTATION_HINTS: Record<string, string> = {
+		user: 'Reputasi naik saat laporanmu dinyatakan bersih, turun bila laporan ditandai tidak sah.',
+		petugas:
+			'Reputasi mencerminkan kualitas tugas yang kamu tangani. Semakin tinggi, semakin dipercaya menangani laporan.',
+		admin: 'Reputasi mencerminkan kualitas tindakan administratif yang kamu lakukan.'
 	};
 
 	const initials = $derived(
@@ -27,6 +30,8 @@
 			.join('')
 			.toUpperCase()
 	);
+
+	const reputationHint = $derived(REPUTATION_HINTS[user.role] ?? REPUTATION_HINTS.user);
 </script>
 
 <div class="space-y-4">
@@ -40,7 +45,7 @@
 				<p class="truncate text-sm text-muted">{user.email}</p>
 				<div class="mt-2 flex flex-wrap items-center gap-2">
 					<span class="rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-700">
-						{roleLabels[user.role] ?? user.role}
+						{roleLabel(user.role)}
 					</span>
 					<span class="rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700">
 						Reputasi {user.reputation}
@@ -52,8 +57,8 @@
 
 	<Card class="p-5">
 		<div class="flex items-center justify-between">
-			<h3 class="font-bold text-ink">Level reputasi</h3>
-			<span class="text-sm font-bold text-brand-700">{user.reputation} / 100</span>
+			<h3 class="font-bold text-ink">Reputasi</h3>
+			<span class="text-sm font-bold text-brand-700 tabular-nums">{user.reputation} / 100</span>
 		</div>
 		<div class="mt-3 h-3 w-full overflow-hidden rounded-full bg-line">
 			<div
@@ -61,15 +66,12 @@
 				style="width: {user.reputation}%"
 			></div>
 		</div>
-		<p class="mt-3 text-xs text-muted">
-			Reputasi naik saat laporanmu tervalidasi bersih, turun jika laporan tidak valid.
-		</p>
+		<p class="mt-3 text-xs text-muted">{reputationHint}</p>
 	</Card>
 
 	<Card class="p-5">
-		<h3 class="font-bold text-ink">Pengaturan cepat</h3>
-		<div class="mt-3 space-y-3 text-sm">
-			<p class="text-muted">Akun & keamanan — ganti password menyusul di iterasi berikutnya.</p>
+		<h3 class="font-bold text-ink">Akun</h3>
+		<div class="mt-3">
 			<form method="POST" action="/logout">
 				<Button type="submit" variant="danger" full>Keluar</Button>
 			</form>
