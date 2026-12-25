@@ -2,6 +2,28 @@ import { enhance, type SubmitFunction } from '$app/forms';
 import { toast } from '#lib/components/ui/toast.svelte';
 
 /**
+ * Ubah hasil `type: 'error'` dari `enhance` jadi pesan yang bisa ditindaklanjuti.
+ * (403 biasanya CSRF/origin mismatch, 413 berarti body melebihi BODY_SIZE_LIMIT adapter-node.)
+ */
+export function describeActionResultError(
+	result: { status?: number; error?: unknown },
+	fallback = 'Terjadi kesalahan. Coba lagi.'
+): string {
+	const raw =
+		typeof result.error === 'string'
+			? result.error
+			: ((result.error as { message?: string } | undefined)?.message ?? '');
+	if (result.status === 403 || /cross-site|forbidden/i.test(raw)) {
+		return 'Permintaan ditolak server (403). Pastikan ORIGIN di .env sama dengan domain yang sedang dibuka.';
+	}
+	if (result.status === 413 || /payload too large|body size|413/i.test(raw)) {
+		return 'Ukuran unggahan terlalu besar untuk server. Kurangi jumlah/ukuran foto atau naikkan BODY_SIZE_LIMIT.';
+	}
+	if (raw && !/^internal error$/i.test(raw)) return raw;
+	return fallback;
+}
+
+/**
  * Bungkus `use:enhance` agar pesan `{ message, ok }` dari form action tampil sebagai toast.
  * `use:enhance={toastSubmit({ onDone: (ok) => ... })}`
  */
@@ -23,7 +45,7 @@ export function toastSubmit(
 			await update();
 		} else {
 			await update();
-			toast.show('Terjadi kesalahan. Coba lagi.');
+			toast.show(describeActionResultError(result));
 			opts.onDone?.(false);
 		}
 	};

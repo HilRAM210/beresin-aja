@@ -9,6 +9,7 @@
 	import LocationPicker from '#lib/components/user/LocationPicker.svelte';
 	import { toast } from '#lib/components/ui/toast.svelte';
 	import { getClientPosition } from '#lib/utils/geo';
+	import { describeActionResultError } from '#lib/utils/forms';
 	import { bracketLabel } from '#lib/utils/format';
 	import {
 		Camera,
@@ -194,7 +195,7 @@
 			} else if (result.type === 'redirect') {
 				await update();
 			} else {
-				formError = 'Terjadi kesalahan. Coba lagi.';
+				formError = describeActionResultError(result);
 				toast.show(formError);
 			}
 		};

@@ -5,6 +5,7 @@
 	import Modal from '#lib/components/ui/Modal.svelte';
 	import Chip from '#lib/components/ui/Chip.svelte';
 	import { toast } from '#lib/components/ui/toast.svelte';
+	import { describeActionResultError } from '#lib/utils/forms';
 	import { formatDateTime, formatNumber } from '#lib/utils/format';
 	import { ChevronLeft, ChevronRight, Check, Copy, Gift, Soup, Car, Ticket } from '@lucide/svelte';
 	import type { PageProps } from './$types';
@@ -63,7 +64,7 @@
 		} else if (res.type === 'redirect') {
 			await update();
 		} else {
-			redeemError = 'Terjadi kesalahan. Coba lagi.';
+			redeemError = describeActionResultError(res);
 			toast.show(redeemError);
 		}
 	};

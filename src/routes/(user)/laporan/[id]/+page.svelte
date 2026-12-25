@@ -10,6 +10,7 @@
 	import CameraCapture from '#lib/components/user/CameraCapture.svelte';
 	import { toast } from '#lib/components/ui/toast.svelte';
 	import { getClientPosition } from '#lib/utils/geo';
+	import { describeActionResultError } from '#lib/utils/forms';
 	import {
 		bracketLabel,
 		formatDateTime,
@@ -258,6 +259,7 @@
 			toast.show(msg);
 			await update({ reset: false });
 		} else {
+			toast.show(describeActionResultError(result, 'Gagal mengklaim laporan.'));
 			await update();
 		}
 	};
@@ -305,6 +307,7 @@
 			toast.show(msg);
 			await update({ reset: false });
 		} else {
+			toast.show(describeActionResultError(result, 'Verifikasi gagal.'));
 			await update();
 		}
 	};
@@ -326,6 +329,9 @@
 			fd.set('photoGps', JSON.stringify([{ lat: pos.lat, lng: pos.lng }]));
 			const res = await fetch(`/api/reports/${r.id}/photos`, { method: 'POST', body: fd });
 			const body = await res.json().catch(() => ({}));
+			if (res.status === 413) {
+				throw new Error('Ukuran foto terlalu besar untuk server. Coba foto lain atau naikkan BODY_SIZE_LIMIT.');
+			}
 			if (!res.ok) throw new Error(body.message ?? 'Gagal mengunggah foto.');
 			toast.show(body.message ?? (stage === 'after' ? 'Foto after terunggah. Menunggu verifikasi.' : 'Foto before pembersih terunggah.'));
 			await invalidateAll();
