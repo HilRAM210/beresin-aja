@@ -4,6 +4,10 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+	// Hanya untuk dev/preview lokal: izinkan host tunnel (mis. *.trycloudflare.com)
+	// agar HP Android bisa mengakses app lewat HTTPS tanpa adb reverse (SW + kamera butuh secure context).
+	server: { allowedHosts: true },
+	preview: { allowedHosts: true },
 	plugins: [
 		tailwindcss(),
 		sveltekit({
