@@ -27,15 +27,6 @@ export const variables = defineEnvVars({
 	},
 
 	// Cloudflare R2 (S3 API)
-	CLOUDFLARE_ACCOUNT_ID: {
-		description: 'Account ID Cloudflare'
-	},
-	CLOUDFLARE_API_TOKEN: {
-		description: 'API token Cloudflare untuk REST API (opsional, bukan untuk S3)'
-	},
-	R2_ACCOUNT_ID: {
-		description: 'Account ID Cloudflare untuk endpoint R2'
-	},
 	R2_ACCESS_KEY_ID: {
 		description: 'Access Key ID token S3 Cloudflare R2'
 	},
@@ -47,10 +38,6 @@ export const variables = defineEnvVars({
 	},
 	R2_ENDPOINT: {
 		description: 'Endpoint S3 API Cloudflare R2'
-	},
-	R2_PUBLIC_URL: {
-		description: 'URL publik bucket R2 (custom domain atau r2.dev)',
-		public: true
 	},
 
 	// AI estimasi bracket (OpenAI-compatible vision) — optional di fase awal

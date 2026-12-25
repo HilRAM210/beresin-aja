@@ -50,7 +50,7 @@ npm run dev            # → http://localhost:5173
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | ✅ untuk login Google | OAuth2 Google |
 | `GOOGLE_REDIRECT_URI` | Opsional | Override redirect URI OAuth. Kosongkan agar otomatis `{origin request}/auth/google/callback` (localhost, LAN, atau tunnel HTTPS). Isi untuk domain tetap. |
 | `GOOGLE_MAPS_API_KEY` | ✅ untuk peta | Google Maps JS API (dipakai di browser) |
-| `R2_*` (`R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_URL`, dst.) | ✅ sejak unggah foto | Cloudflare R2 (bucket privat). `CLOUDFLARE_ACCOUNT_ID`/`CLOUDFLARE_API_TOKEN` terdaftar di `src/env.ts` tapi belum dipakai runtime — boleh kosong. |
+| `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | ✅ sejak unggah foto | Cloudflare R2 (bucket privat, baca via presigned URL). |
 | `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | Opsional | Estimasi bracket sampah (OpenAI-compatible vision). Bila kosong, estimasi AI dilewati dan laporan tetap dibuat. |
 | `CRON_SECRET` | Fase 7 | Proteksi endpoint `/api/jobs/[job]` |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Opsional | Akun admin pertama untuk `npm run db:seed` |

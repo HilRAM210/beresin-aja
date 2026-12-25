@@ -263,7 +263,7 @@ Guard transisi (dipusatkan di `src/lib/server/services/reports/state.ts`):
 | Google OAuth2 | Authorization code flow manual (fetch token + userinfo), redirect URI dari env; linking by email terverifikasi Google ke akun existing (`google_sub`); 1 email = 1 akun |
 | Email+password | Argon2id (`@node-rs/argon2`), validasi valibot, rate-limit login |
 | Session | Tabel `sessions` + cookie `sid` `HttpOnly` + `Secure` + `SameSite=Lax`; rotasi saat login/logout |
-| Cloudflare R2 | `aws4fetch`, bucket privat; upload via presigned PUT; baca via presigned GET atau `R2_PUBLIC_URL`; key: `reports/{reportId}/{stage}/{photoId}.{ext}` |
+| Cloudflare R2 | `aws4fetch`, bucket privat; upload via presigned PUT; baca via presigned GET (bucket privat, 1 jam); key: `reports/{reportId}/{stage}/{photoId}.{ext}` |
 | Google Maps JS API | Map Banten, pin, drag pin ≤ radius, hitung jarak (geometry library), urutan terdekat dari posisi user (server-side sort) |
 | AI (OpenAI-compatible) | `POST {AI_BASE_URL}/chat/completions` vision, JSON output `{bracket, confidence, estimatedKgRange, debrisTypes}`; maks. 2 panggilan/laporan (foto `before_reporter` → `bracket_ai`; foto `before_cleaner` → `bracket_cleaner` kandidat); timeout + retry 1×; gagal → `bracket = null` + `needs_manual_bracket` (tidak memblokir alur) |
 | Geofence Banten | Asset GeoJSON polygon provinsi; cek point-in-polygon saat create laporan; pesan error jelas bila di luar wilayah |
