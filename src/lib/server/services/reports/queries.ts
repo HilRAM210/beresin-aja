@@ -432,12 +432,48 @@ export async function listMyTasks(userId: number) {
 			)
 		)
 		.orderBy(desc(reports.updatedAt));
+
+	const ids = rows.map((r) => r.id);
+	const photoRows =
+		ids.length > 0
+			? await db
+					.select({
+						id: reportPhotos.id,
+						reportId: reportPhotos.reportId,
+						stage: reportPhotos.stage,
+						r2Key: reportPhotos.r2Key,
+						isHidden: reportPhotos.isHidden
+					})
+					.from(reportPhotos)
+					.where(
+						and(
+							inArray(reportPhotos.reportId, ids),
+							inArray(reportPhotos.stage, ['before_cleaner', 'after'])
+						)
+					)
+					.orderBy(asc(reportPhotos.createdAt))
+			: [];
+	const signedPhotos = await signReportPhotos(photoRows, { includeHidden: false });
+
 	const now = new Date();
-	return rows.map((r) => ({
-		...r,
-		claimRemainingMs: r.claimedExpiresAt ? remainingMs(r.claimedExpiresAt, now) : null,
-		verificationRemainingMs: r.verificationDueAt ? remainingMs(r.verificationDueAt, now) : null
-	}));
+	return rows.map((r) => {
+		const photos = signedPhotos.filter((p) => p.reportId === r.id);
+		const beforePhotos = photos
+			.filter((p) => p.stage === 'before_cleaner')
+			.map((p) => ({ id: p.id, url: p.url }));
+		const afterPhotos = photos
+			.filter((p) => p.stage === 'after')
+			.map((p) => ({ id: p.id, url: p.url }));
+		return {
+			...r,
+			claimRemainingMs: r.claimedExpiresAt ? remainingMs(r.claimedExpiresAt, now) : null,
+			verificationRemainingMs: r.verificationDueAt ? remainingMs(r.verificationDueAt, now) : null,
+			beforeCount: beforePhotos.length,
+			afterCount: afterPhotos.length,
+			beforePhotos,
+			afterPhotos
+		};
+	});
 }
 
 export async function listClaimableReports(actorId: number) {

@@ -1,17 +1,22 @@
 import { fail } from '@sveltejs/kit';
 import { requireRole } from '#lib/server/auth/guards';
 import { isDomainError } from '#lib/server/errors';
-import { claimReport } from '#lib/server/services/reports/claim';
+import { getConfig } from '#lib/server/services/config';
+import { claimReport, releaseExpiredClaims } from '#lib/server/services/reports/claim';
 import { listClaimableReports, listMyTasks } from '#lib/server/services/reports/queries';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async () => {
 	const actor = requireRole('petugas');
-	const [tasks, available] = await Promise.all([
+	// Bersihkan claim kedaluwarsa global sebelum menampilkan tugas (fallback ringan sebelum cron Fase 7)
+	await releaseExpiredClaims();
+	const [tasks, available, photoRadiusM, maxPhotos] = await Promise.all([
 		listMyTasks(actor.id),
-		listClaimableReports(actor.id)
+		listClaimableReports(actor.id),
+		getConfig('photo_radius_m'),
+		getConfig('max_photos_per_report')
 	]);
-	return { tasks, available };
+	return { tasks, available, limits: { photoRadiusM, maxPhotos } };
 };
 
 export const actions: Actions = {
