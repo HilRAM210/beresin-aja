@@ -11,6 +11,11 @@ export default defineConfig({
 	plugins: [
 		tailwindcss(),
 		sveltekit({
+			// Saat ORIGIN di-set ke domain tunnel tetap, izinkan submit form dari build lokal
+			// (localhost:5500) agar tetap bisa dites tanpa lewat tunnel.
+			csrf: {
+				trustedOrigins: ['http://localhost:5500', 'http://127.0.0.1:5500']
+			},
 			compilerOptions: {
 				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
 				runes: ({ filename }) =>

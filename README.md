@@ -54,22 +54,43 @@ npm run dev            # → http://localhost:5173
 | `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | Opsional | Estimasi bracket sampah (OpenAI-compatible vision). Bila kosong, estimasi AI dilewati dan laporan tetap dibuat. |
 | `CRON_SECRET` | Fase 7 | Proteksi endpoint `/api/jobs/[job]` |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Opsional | Akun admin pertama untuk `npm run db:seed` |
+| `ORIGIN` | ✅ untuk build/tunnel | Origin publik tetap (mis. `https://domain-tunnel-kamu`) — dipakai CSRF form action & redirect OAuth. Wajib sama dengan URL yang dibuka browser. |
+| `PORT` | Opsional | Port server `node build` (default adapter-node 4173; di contoh ini 5500). |
+| `BODY_SIZE_LIMIT` | ✅ untuk upload foto | Batas ukuran body request adapter-node (default **512K** — foto HP bisa kena 413; isi `32M` untuk 5 foto × 5 MB). |
 
-**Google Console**: daftarkan URL callback yang kamu pakai di *Authorized redirect URIs* — untuk lokal `http://localhost:5173/auth/google/callback`; untuk tunnel/HP, tambahkan juga `https://<domain-tunnel>/auth/google/callback` (redirect URI mengikuti origin request yang dibuka browser, atau nilai `GOOGLE_REDIRECT_URI` bila diisi).
+**Google Console**: daftarkan URL callback yang kamu pakai di *Authorized redirect URIs* — untuk lokal `http://localhost:5173/auth/google/callback`; untuk domain tunnel tetap, daftarkan `https://<domain-tetap>/auth/google/callback` (samakan dengan `ORIGIN` / `GOOGLE_REDIRECT_URI`).
 
-### PWA & akses HP tanpa adb reverse
+### PWA & akses HP lewat tunnel (domain tetap)
 
-Service worker hanya aktif di build produksi dan butuh secure context (HTTPS/localhost — kamera in-app & GPS juga). Untuk menguji di HP Android tanpa kabel:
+Service worker hanya aktif di build produksi dan butuh secure context (HTTPS/localhost — kamera in-app & GPS juga). Isi dulu di `.env`:
+
+```env
+PORT=5500
+ORIGIN=https://<domain-tunnel-kamu>   # HARUS sama dengan URL yang dibuka browser
+BODY_SIZE_LIMIT=32M                   # default adapter-node 512K → foto HP kena 413
+```
+
+Lalu jalankan build produksi dan server Node-nya:
 
 ```sh
 npm run build
-PROTOCOL_HEADER=x-forwarded-proto PORT=4173 node --env-file=.env build   # server produksi di balik proxy
-npx -y cloudflared tunnel --url http://localhost:4173                    # HTTPS tunnel
+npm run start          # = node --env-file=.env build (port & origin dari .env)
+# atau sekali jalan: npm run serve:build
 ```
 
-Di PowerShell, set env-nya dulu: `$env:PROTOCOL_HEADER='x-forwarded-proto'; $env:PORT='4173'; node --env-file=.env build`.
+Arahkan tunnel Cloudflare ke `http://localhost:5500`:
 
-Buka URL `https://<tunnel>/login` di Chrome Android → Install app. `PROTOCOL_HEADER=x-forwarded-proto` wajib di belakang proxy/tunnel agar origin request dikenali `https` (login/POST form tidak kena 403 CSRF). `vite preview` tidak memakai header itu, jadi pakai `node build` untuk uji tunnel.
+```sh
+cloudflared tunnel --url http://localhost:5500
+```
+
+Buka URL `https://<domain-tunnel>/login` di Chrome Android → Install app.
+
+Catatan penting:
+- **Jangan pakai `npm run dev` / `npm run preview` untuk uji tunnel HTTPS** — keduanya tidak memakai `ORIGIN` adapter-node, sehingga POST form bisa ditolak **403 "Cross-site POST form submissions are forbidden"**.
+- Selama `ORIGIN` diisi domain tunnel, akses langsung ke `http://localhost:5500` untuk submit form tetap diizinkan lewat `csrf.trustedOrigins` di `vite.config.ts` (khusus localhost:5500). Untuk dev harian biasa tetap `npm run dev` di port 5173.
+- Alternatif tanpa `ORIGIN`: set `PROTOCOL_HEADER=x-forwarded-proto` (dan `HOST_HEADER=x-forwarded-host` bila proxy meneruskannya) saat menjalankan `node build`.
+- Bila upload foto gagal dengan pesan ukuran terlalu besar → naikkan `BODY_SIZE_LIMIT` (mis. `64M`).
 
 ### Akun demo (hasil seed)
 
@@ -84,8 +105,10 @@ Ganti password sebelum dipakai di luar development. Fixture dev petugas (`npm ru
 
 | Perintah | Fungsi |
 | --- | --- |
-| `npm run dev` | Dev server |
+| `npm run dev` | Dev server (`http://localhost:5173`) |
 | `npm run build` / `npm run preview` | Build produksi (`build/`, adapter-node) & preview |
+| `npm run start` | Jalankan `build/` dengan env `.env` (port dari `PORT`, default 5500 di contoh) |
+| `npm run serve:build` | Build lalu langsung jalankan `npm run start` |
 | `npm run check` | `svelte-check` + type check (target: 0 error) |
 | `npm test` / `npm run test:watch` | Unit test (vitest) |
 | `npm run db:generate` | Generate migrasi dari perubahan `src/lib/server/db/schema.ts` |
