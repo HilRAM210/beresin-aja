@@ -198,6 +198,8 @@ export const AUDIT_ACTIONS: Record<string, string> = {
 	ADD_VOUCHER_STOCK: 'Menambah stok voucher',
 	VOUCHER_DISABLE: 'Menonaktifkan voucher',
 	CREATE_VOUCHER: 'Membuat voucher',
+	UPDATE_VOUCHER: 'Mengubah voucher',
+	DELETE_VOUCHER: 'Menghapus voucher',
 	OVERRIDE_RELATION: 'Mengubah relasi laporan',
 	TAKEDOWN_PHOTO: 'Menurunkan foto',
 	AUTO_VERIFY_DECISION: 'Keputusan verifikasi otomatis',

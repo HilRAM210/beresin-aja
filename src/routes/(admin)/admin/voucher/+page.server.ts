@@ -1,7 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { count, desc, eq } from 'drizzle-orm';
 import { db } from '#lib/server/db/index';
-import { voucherCodes, vouchers } from '#lib/server/db/schema';
+import { redemptions, voucherCodes, vouchers } from '#lib/server/db/schema';
 import { requireRole } from '#lib/server/auth/guards';
 import { getConfig } from '#lib/server/services/config';
 import { writeAudit } from '#lib/server/services/audit';
@@ -60,6 +60,71 @@ export const actions: Actions = {
 			await writeAudit(tx, { actorId: actor.id, action: 'VOUCHER_DISABLE', entity: 'voucher', entityId: String(id), before, after });
 		});
 		return { ok: true, message: before.isActive ? 'Voucher dinonaktifkan.' : 'Voucher diaktifkan.' };
+	},
+
+	updateVoucher: async ({ request }) => {
+		const actor = requireRole('admin');
+		const form = await request.formData();
+		const id = Number(form.get('id'));
+		const name = clean(form.get('name'));
+		const kind = clean(form.get('kind'));
+		const pointCost = Number(form.get('pointCost'));
+		if (!id || !name || !kind || !Number.isFinite(pointCost) || pointCost <= 0) {
+			return fail(400, { message: 'Nama, jenis, dan harga poin wajib diisi dengan benar.' });
+		}
+		const [before] = await db.select().from(vouchers).where(eq(vouchers.id, id)).limit(1);
+		if (!before) return fail(404, { message: 'Voucher tidak ditemukan.' });
+		await db.transaction(async (tx) => {
+			const [after] = await tx
+				.update(vouchers)
+				.set({ name, kind, pointCost })
+				.where(eq(vouchers.id, id))
+				.returning();
+			await writeAudit(tx, {
+				actorId: actor.id,
+				action: 'UPDATE_VOUCHER',
+				entity: 'voucher',
+				entityId: String(id),
+				before,
+				after
+			});
+		});
+		return { ok: true, message: 'Perubahan voucher tersimpan.' };
+	},
+
+	deleteVoucher: async ({ request }) => {
+		const actor = requireRole('admin');
+		const form = await request.formData();
+		const id = Number(form.get('id'));
+		if (!id) return fail(400, { message: 'Voucher wajib dipilih.' });
+		const [before] = await db.select().from(vouchers).where(eq(vouchers.id, id)).limit(1);
+		if (!before) return fail(404, { message: 'Voucher tidak ditemukan.' });
+
+		// Riwayat penukaran tidak boleh hilang: voucher yang sudah pernah ditukar
+		// tidak bisa dihapus (silakan nonaktifkan).
+		const [redeemed] = await db
+			.select({ total: count() })
+			.from(redemptions)
+			.where(eq(redemptions.voucherId, id));
+		if (Number(redeemed.total) > 0) {
+			return fail(400, {
+				message: 'Voucher sudah pernah ditukar dan tidak bisa dihapus. Nonaktifkan saja supaya riwayat penukaran tetap tersimpan.'
+			});
+		}
+
+		await db.transaction(async (tx) => {
+			// Kode voucher ikut terhapus (FK cascade).
+			await tx.delete(vouchers).where(eq(vouchers.id, id));
+			await writeAudit(tx, {
+				actorId: actor.id,
+				action: 'DELETE_VOUCHER',
+				entity: 'voucher',
+				entityId: String(id),
+				before,
+				after: null
+			});
+		});
+		return { ok: true, message: 'Voucher dihapus.' };
 	},
 
 	addCodes: async ({ request }) => {

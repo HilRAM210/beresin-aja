@@ -21,6 +21,8 @@ export type AuditAction =
 	| 'ADD_VOUCHER_STOCK'
 	| 'VOUCHER_DISABLE'
 	| 'CREATE_VOUCHER'
+	| 'UPDATE_VOUCHER'
+	| 'DELETE_VOUCHER'
 	// Relasi & privasi
 	| 'OVERRIDE_RELATION'
 	| 'TAKEDOWN_PHOTO'

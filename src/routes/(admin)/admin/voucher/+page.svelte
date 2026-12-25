@@ -3,11 +3,12 @@
 	import Button from '#lib/components/ui/Button.svelte';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import Field from '#lib/components/ui/Field.svelte';
+	import Modal from '#lib/components/ui/Modal.svelte';
 	import SectionCard from '#lib/components/ui/SectionCard.svelte';
 	import TableShell from '#lib/components/ui/TableShell.svelte';
 	import { toast } from '#lib/components/ui/toast.svelte';
 	import { enhance, type SubmitFunction } from '$app/forms';
-	import { Gift, Ticket } from '@lucide/svelte';
+	import { Ban, CheckCircle2, Gift, Pencil, Ticket, Trash2 } from '@lucide/svelte';
 	import { formatNumber } from '#lib/utils/format';
 	import type { PageProps } from './$types';
 
@@ -21,11 +22,47 @@
 		{ value: 'lainnya', label: 'Lainnya' }
 	];
 
+	function kindLabel(kind: string): string {
+		return kind.charAt(0).toUpperCase() + kind.slice(1);
+	}
+
 	const CODES_PLACEHOLDER = 'KODE-001\nKODE-002';
 
 	let disableConfirmOpen = $state(false);
 	let disableConfirmed = $state(false);
 	let disableFormEl = $state<HTMLFormElement | undefined>(undefined);
+
+	// --- Edit voucher ---
+	let editTarget = $state<{ id: number; name: string; kind: string; pointCost: number } | null>(null);
+
+	const enhanceEdit: SubmitFunction = () => {
+		return async ({ result, update }) => {
+			await update({ reset: false });
+			if (result.type === 'success') editTarget = null;
+		};
+	};
+
+	// --- Hapus voucher ---
+	let deleteConfirmOpen = $state(false);
+	let deleteConfirmed = $state(false);
+	let deleteFormEl = $state<HTMLFormElement | undefined>(undefined);
+	let deleteName = $state('');
+
+	const enhanceDelete: SubmitFunction = ({ cancel, formElement }) => {
+		if (!deleteConfirmed) {
+			cancel();
+			deleteFormEl = formElement;
+			deleteConfirmOpen = true;
+			return;
+		}
+		deleteConfirmed = false;
+	};
+
+	function confirmDelete() {
+		deleteConfirmOpen = false;
+		deleteConfirmed = true;
+		deleteFormEl?.requestSubmit();
+	}
 
 	// Sukses → toast; error tetap tampil sebagai banner yang persisten.
 	$effect(() => {
@@ -131,7 +168,7 @@
 						<tr>
 							<td data-label="Voucher">
 								<div class="font-semibold text-ink">{v.name}</div>
-								<div class="text-xs text-muted">Jenis: {v.kind}</div>
+								<div class="text-xs text-muted">Jenis: {kindLabel(v.kind)}</div>
 							</td>
 							<td data-label="Harga" class="font-semibold text-ink tabular-nums">{formatNumber(v.pointCost)} poin</td>
 							<td data-label="Stok" class="text-xs text-muted">
@@ -145,21 +182,55 @@
 								<span class="rounded-full px-2.5 py-1 text-[11px] font-bold {v.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">{v.isActive ? 'Aktif' : 'Nonaktif'}</span>
 							</td>
 							<td data-label="Aksi">
-								{#if v.isActive}
-									<form method="POST" action="?/toggleVoucher" use:enhance={enhanceDisable}>
+								<div class="flex flex-wrap gap-2">
+									<button
+										type="button"
+										class="flex h-11 w-11 items-center justify-center rounded-xl border border-line text-muted hover:bg-surface hover:text-ink"
+										title="Ubah voucher"
+										aria-label="Ubah voucher {v.name}"
+										onclick={() =>
+											(editTarget = { id: v.id, name: v.name, kind: v.kind, pointCost: v.pointCost })}
+									>
+										<Pencil size={18} />
+									</button>
+									{#if v.isActive}
+										<form method="POST" action="?/toggleVoucher" use:enhance={enhanceDisable}>
+											<input type="hidden" name="id" value={v.id} />
+											<button
+												type="submit"
+												class="flex h-11 w-11 items-center justify-center rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50"
+												title="Nonaktifkan voucher"
+												aria-label="Nonaktifkan voucher {v.name}"
+											>
+												<Ban size={18} />
+											</button>
+										</form>
+									{:else}
+										<form method="POST" action="?/toggleVoucher" use:enhance>
+											<input type="hidden" name="id" value={v.id} />
+											<button
+												type="submit"
+												class="flex h-11 w-11 items-center justify-center rounded-xl border border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+												title="Aktifkan voucher"
+												aria-label="Aktifkan voucher {v.name}"
+											>
+												<CheckCircle2 size={18} />
+											</button>
+										</form>
+									{/if}
+									<form method="POST" action="?/deleteVoucher" use:enhance={enhanceDelete}>
 										<input type="hidden" name="id" value={v.id} />
-										<button type="submit" class="rounded-xl border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50">
-											Nonaktifkan
+										<button
+											type="submit"
+											class="flex h-11 w-11 items-center justify-center rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50"
+											title="Hapus voucher"
+											aria-label="Hapus voucher {v.name}"
+											onclick={() => (deleteName = v.name)}
+										>
+											<Trash2 size={18} />
 										</button>
 									</form>
-								{:else}
-									<form method="POST" action="?/toggleVoucher" use:enhance>
-										<input type="hidden" name="id" value={v.id} />
-										<button type="submit" class="rounded-xl border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-50">
-											Aktifkan
-										</button>
-									</form>
-								{/if}
+								</div>
 							</td>
 						</tr>
 					{/each}
@@ -176,4 +247,47 @@
 	confirmLabel="Nonaktifkan"
 	onconfirm={confirmDisable}
 	onclose={() => (disableConfirmOpen = false)}
+/>
+
+<Modal
+	open={editTarget != null}
+	variant="center"
+	title="Ubah voucher"
+	onclose={() => (editTarget = null)}
+>
+	{#if editTarget}
+		{@const et = editTarget}
+		<form method="POST" action="?/updateVoucher" use:enhance={enhanceEdit} class="space-y-3">
+			<input type="hidden" name="id" value={et.id} />
+			<Field label="Nama voucher" required>
+				<input name="name" required value={et.name} maxlength="120" />
+			</Field>
+			<Field label="Jenis" required>
+				<select name="kind" required>
+					{#if !KINDS.some((k) => k.value === et.kind)}
+						<option value={et.kind} selected>{kindLabel(et.kind)}</option>
+					{/if}
+					{#each KINDS as k (k.value)}
+						<option value={k.value} selected={et.kind === k.value}>{k.label}</option>
+					{/each}
+				</select>
+			</Field>
+			<Field label="Harga poin" required hint="Poin yang dibutuhkan untuk menukar satu kode.">
+				<input name="pointCost" type="number" required min="1" step="1" value={et.pointCost} />
+			</Field>
+			<div class="flex justify-end gap-2 pt-1">
+				<Button variant="secondary" onclick={() => (editTarget = null)}>Batal</Button>
+				<Button type="submit">Simpan Perubahan</Button>
+			</div>
+		</form>
+	{/if}
+</Modal>
+
+<ConfirmDialog
+	open={deleteConfirmOpen}
+	title="Hapus voucher?"
+	consequence={`Voucher "${deleteName}" dihapus dari katalog beserta kodenya. Tindakan ini tidak bisa dibatalkan.`}
+	confirmLabel="Hapus Voucher"
+	onconfirm={confirmDelete}
+	onclose={() => (deleteConfirmOpen = false)}
 />
