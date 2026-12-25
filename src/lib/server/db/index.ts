@@ -8,3 +8,11 @@ import * as schema from './schema';
 const client = postgres(DATABASE_URL, { max: 10, prepare: false });
 
 export const db = drizzle({ client, schema });
+
+/**
+ * Tutup pool koneksi PostgreSQL saat server shutdown (dipanggil dari hooks
+ * `sveltekit:shutdown`) supaya koneksi idle tidak menahan proses tetap hidup.
+ */
+export async function closeDb(): Promise<void> {
+	await client.end({ timeout: 2 });
+}
