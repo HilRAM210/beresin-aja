@@ -7,9 +7,21 @@
 	import MapView from '#lib/components/map/MapView.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
 	import { Calendar, Flame, MapPin, Repeat } from '@lucide/svelte';
+	import { statusShort } from '#lib/labels';
+	import { formatDate, formatNumber } from '#lib/utils/format';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+
+	type RelatedReport = { id: number; title: string; status: string };
+
+	function relatedReports(h: (typeof data.hotspots)[number]): RelatedReport[] {
+		if (h.relatedReportId == null) return [];
+		const map = data.byRelated as unknown as Record<string, RelatedReport[]>;
+		return map[String(h.relatedReportId)] ?? [];
+	}
+
+	const relatedByHotspot = $derived(data.hotspots.map((h) => relatedReports(h)));
 
 	function exportCsv() {
 		const header = [
@@ -37,7 +49,7 @@
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement('a');
 		a.href = url;
-		a.download = 'hotspot-recurrence.csv';
+		a.download = 'titik-laporan-berulang.csv';
 		a.click();
 		URL.revokeObjectURL(url);
 	}
@@ -48,7 +60,7 @@
 				id: i,
 				lat: Number(h.lat),
 				lng: Number(h.lng),
-				title: `${h.placeLabel ?? `Titik #${i + 1}`} · ${h.total} recurrence`,
+				title: `${h.placeLabel ?? `Titik #${i + 1}`} (${formatNumber(h.total)} laporan berulang)`,
 				color: '#e11d48'
 			}))
 			.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng))
@@ -56,43 +68,43 @@
 </script>
 
 <svelte:head>
-	<title>Hotspot - Beresin Aja</title>
+	<title>Titik Laporan Berulang - Beresin Aja</title>
 </svelte:head>
 
 <div class="space-y-5">
 	<PageHeader
-		eyebrow="Operasional"
-		title="Hotspot Recurrence"
-		subtitle="Titik dengan laporan berulang (recurrence). Informasi untuk koordinasi, bukan sanksi otomatis."
+		eyebrow="Analitik"
+		title="Titik Laporan Berulang"
+		subtitle="Lokasi dengan laporan berulang yang perlu perhatian. Informasi untuk koordinasi, bukan sanksi otomatis."
 	/>
 
 	<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
 		<StatCard
 			label="Ambang"
-			value={`≥ ${data.config.threshold}`}
-			hint="laporan recurrence"
+			value={`${formatNumber(data.config.threshold)} laporan`}
+			hint="laporan berulang"
 			icon={Repeat}
 			tone="rose"
 		/>
 		<StatCard
 			label="Periode"
-			value={`${data.config.periodDays} hari`}
+			value={`${formatNumber(data.config.periodDays)} hari`}
 			hint="jendela pengamatan"
 			icon={Calendar}
 			tone="sky"
 		/>
 		<StatCard
-			label="Radius acuan"
-			value={`${data.config.radiusM} m`}
-			hint="titik yang dianggap sama"
+			label="Radius pengelompokan"
+			value={`${formatNumber(data.config.radiusM)} m`}
+			hint="Titik dalam radius ini dianggap lokasi yang sama."
 			icon={MapPin}
 			tone="brand"
 		/>
 	</div>
 
 	<SectionCard
-		title="Peta Hotspot"
-		description="Sebaran titik recurrence yang memenuhi ambang."
+		title="Peta Titik Laporan Berulang"
+		description="Sebaran titik laporan berulang yang memenuhi ambang."
 		icon={Flame}
 		tone="rose"
 		bodyClass="p-5 pt-3"
@@ -101,14 +113,14 @@
 			<MapView {pins} height="340px" />
 		{:else}
 			<div class="flex h-56 items-center justify-center rounded-2xl border border-dashed border-line bg-surface text-sm text-muted">
-				Belum ada titik hotspot untuk ditampilkan di peta.
+				Belum ada titik laporan berulang untuk ditampilkan di peta.
 			</div>
 		{/if}
 	</SectionCard>
 
 	<SectionCard
-		title="Daftar Hotspot"
-		description="Titik yang memenuhi ambang recurrence dalam periode."
+		title="Daftar Titik Laporan Berulang"
+		description="Titik yang memenuhi ambang laporan berulang dalam periode."
 		icon={Flame}
 		tone="rose"
 		bodyClass="px-0 pt-2 pb-0"
@@ -116,39 +128,58 @@
 		{#snippet action()}
 			<Button type="button" variant="secondary" size="sm" onclick={exportCsv}>Ekspor CSV</Button>
 		{/snippet}
-		<TableShell bare stickyFirst>
+		<TableShell bare cards>
 			<table>
 				<thead>
 					<tr>
 						<th>Titik / Area</th>
-						<th>Jumlah recurrence</th>
-						<th>Periode terlihat</th>
+						<th>Jumlah laporan berulang</th>
+						<th>Periode data</th>
 						<th>Laporan terkait</th>
 					</tr>
 				</thead>
 				<tbody>
 					{#each data.hotspots as h, i}
 						<tr>
-							<td>
+							<td data-label="Titik / Area">
 								<div class="font-semibold text-ink">{h.placeLabel ?? `Titik #${i + 1}`}</div>
-								<div class="text-xs text-muted tabular-nums">Ref laporan: #{h.relatedReportId ?? '-'} · ({h.lat?.toFixed?.(5) ?? '-'}, {h.lng?.toFixed?.(5) ?? '-'})</div>
+								<div class="text-xs text-muted">
+									Koordinat:
+									<span class="tabular-nums">{h.lat?.toFixed?.(5) ?? '-'}, {h.lng?.toFixed?.(5) ?? '-'}</span>
+								</div>
 							</td>
-							<td><span class="rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-700 tabular-nums">{h.total}</span></td>
-							<td class="text-xs text-muted tabular-nums">
-								{new Date(h.firstSeen as any).toLocaleDateString('id-ID')} – {new Date(h.lastSeen as any).toLocaleDateString('id-ID')}
+							<td data-label="Jumlah laporan berulang">
+								<span class="rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-700 tabular-nums">{formatNumber(h.total)}</span>
 							</td>
-							<td class="text-xs text-muted">
-								{#if h.relatedReportId && (data.byRelated as any)[h.relatedReportId]}
-									{#each (data.byRelated as any)[h.relatedReportId].slice(0, 5) as r}
-										<a class="line-clamp-2 block break-words hover:text-brand-700" href={`/admin/laporan?id=${r.id}`} title={r.title}>#{r.id} {r.title} ({r.status})</a>
-									{/each}
+							<td data-label="Periode data" class="text-xs text-muted tabular-nums">
+								{formatDate(h.firstSeen)} sampai {formatDate(h.lastSeen)}
+							</td>
+							<td data-label="Laporan terkait" class="text-xs">
+								{#if relatedByHotspot[i].length > 0}
+									<ul class="space-y-1">
+										{#each relatedByHotspot[i].slice(0, 5) as r (r.id)}
+											<li class="flex flex-wrap items-baseline gap-x-1.5">
+												<a
+													class="font-semibold text-ink hover:text-brand-700"
+													href={`/admin/laporan?id=${r.id}`}
+													title={r.title}
+												>
+													Laporan <span class="tabular-nums">#{r.id}</span>
+												</a>
+												<span class="text-[10px] font-semibold text-muted">{statusShort(r.status)}</span>
+											</li>
+										{/each}
+									</ul>
+									{#if relatedByHotspot[i].length > 5}
+										<p class="mt-1 text-[11px] text-muted">+{formatNumber(relatedByHotspot[i].length - 5)} lagi</p>
+									{/if}
 								{:else}
-									<span>-</span>
+									<span class="text-muted">-</span>
 								{/if}
 							</td>
 						</tr>
 					{:else}
-						<tr><td colspan="4" class="p-4"><EmptyState title="Belum ada hotspot" description="Hotspot muncul saat recurrence di titik yang sama mencapai ambang." /></td></tr>
+						<tr><td colspan="4" class="p-4"><EmptyState title="Belum ada titik laporan berulang" description="Titik laporan berulang muncul saat beberapa laporan berada di lokasi yang sama dan mencapai ambang." /></td></tr>
 					{/each}
 				</tbody>
 			</table>

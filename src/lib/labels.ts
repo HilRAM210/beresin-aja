@@ -213,6 +213,55 @@ export function auditActionLabel(action: string | null | undefined): string {
 }
 
 // ---------------------------------------------------------------------------
+// Hasil verifikasi (verifications.result)
+// ---------------------------------------------------------------------------
+
+export const VERIFY_RESULTS: Record<string, string> = {
+	clean: 'Dinyatakan bersih',
+	rejected_after: 'Bukti ditolak',
+	auto_verified: 'Diverifikasi otomatis'
+};
+
+export function verifyResultLabel(result: string | null | undefined): string {
+	if (!result) return '-';
+	return VERIFY_RESULTS[result] ?? result;
+}
+
+// ---------------------------------------------------------------------------
+// Entitas audit (audit_log.entity) — dipakai filter & kolom Riwayat Aktivitas
+// ---------------------------------------------------------------------------
+
+export const AUDIT_ENTITIES: Record<string, string> = {
+	report: 'Laporan',
+	user: 'Pengguna',
+	app_config: 'Konfigurasi',
+	voucher: 'Voucher',
+	voucher_code: 'Kode voucher',
+	report_photo: 'Foto laporan',
+	auto_verify_audit: 'Pemeriksaan otomatis',
+	point_ledger: 'Poin'
+};
+
+export function auditEntityLabel(entity: string | null | undefined): string {
+	if (!entity) return '-';
+	return AUDIT_ENTITIES[entity] ?? entity;
+}
+
+// ---------------------------------------------------------------------------
+// Status pemblokiran akun (users.is_blocked) — SATU kosakata untuk semua role
+// ---------------------------------------------------------------------------
+
+export const ACCOUNT_BLOCK_STATE: Record<string, string> = {
+	blocked: 'Diblokir',
+	active: 'Aktif'
+};
+
+export const ACCOUNT_BLOCK_ACTIONS = {
+	block: 'Blokir Akun',
+	unblock: 'Buka Blokir'
+} as const;
+
+// ---------------------------------------------------------------------------
 // Label tenggat (dipakai DeadlineChip & teks sisa waktu)
 // ---------------------------------------------------------------------------
 

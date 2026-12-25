@@ -64,7 +64,7 @@ export const actions: Actions = {
 		const role = clean(form.get('role')) === 'admin' ? 'admin' : 'petugas';
 		const password = clean(form.get('password'));
 		if (!name || !email || password.length < 8) {
-			return fail(400, { message: 'Nama, email, dan password (min 8 karakter) wajib diisi.' });
+			return fail(400, { message: 'Nama, email, dan kata sandi (minimal 8 karakter) wajib diisi.' });
 		}
 		const existing = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
 		if (existing[0]) return fail(400, { message: 'Email sudah terdaftar.' });
@@ -97,7 +97,7 @@ export const actions: Actions = {
 
 		const [before] = await db.select().from(users).where(eq(users.id, id)).limit(1);
 		if (!before || (before.role !== 'petugas' && before.role !== 'admin')) {
-			return fail(404, { message: 'Akun petugas/admin tidak ditemukan.' });
+			return fail(404, { message: 'Akun petugas atau admin tidak ditemukan.' });
 		}
 		const [after] = await db
 			.update(users)
@@ -139,10 +139,10 @@ export const actions: Actions = {
 					.from(users)
 					.where(and(eq(users.role, 'admin'), eq(users.isBlocked, false)));
 				if (Number(activeAdmins.total) <= 1) {
-					return fail(400, { message: 'Tidak bisa menonaktifkan admin terakhir yang masih aktif.' });
+					return fail(400, { message: 'Selalu harus ada minimal satu admin aktif.' });
 				}
 				if (target.id === actor.id) {
-					return fail(400, { message: 'Tidak bisa menonaktifkan akun admin sendiri saat masih menjadi admin aktif terakhir/konteks saat ini.' });
+					return fail(400, { message: 'Kamu tidak bisa memblokir akunmu sendiri.' });
 				}
 			}
 		}
@@ -158,6 +158,6 @@ export const actions: Actions = {
 				after: { isBlocked: nextBlocked, role: target.role, name: target.name, email: target.email, reason }
 			});
 		});
-		return { ok: true, message: nextBlocked ? 'Akun dinonaktifkan.' : 'Akun diaktifkan kembali.' };
+		return { ok: true, message: nextBlocked ? 'Akun diblokir.' : 'Blokir akun dibuka.' };
 	}
 };

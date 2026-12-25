@@ -6,6 +6,7 @@ import { requireRole } from '#lib/server/auth/guards';
 import { writeAudit } from '#lib/server/services/audit';
 import { getConfig } from '#lib/server/services/config';
 import { resolveRemainingForSampling } from '#lib/server/services/points/ledger';
+import { signReportPhotos } from '#lib/server/services/storage/photo';
 import type { Actions, PageServerLoad } from './$types';
 
 function clean(v: FormDataEntryValue | null) { return String(v ?? '').trim(); }
@@ -46,6 +47,11 @@ export const load: PageServerLoad = async () => {
 		arr.push(p);
 		photosByReport.set(p.reportId, arr);
 	}
+
+	// URL presigned best-effort supaya UI bisa menampilkan foto bukti.
+	// Foto yang diturunkan tidak diberi URL (includeHidden: false).
+	const signedPhotos = await signReportPhotos(photos, { includeHidden: false });
+	const photoUrlById = new Map(signedPhotos.map((p) => [p.id, p.url]));
 	const ledgerByReport = new Map<number, typeof ledgers>();
 	for (const l of ledgers) {
 		const arr = ledgerByReport.get(l.reportId!) ?? [];
@@ -62,7 +68,12 @@ export const load: PageServerLoad = async () => {
 	return {
 		queue: queue.map((r) => ({
 			...r,
-			photos: photosByReport.get(r.id) ?? [],
+			photos: (photosByReport.get(r.id) ?? []).map((p) => ({
+				id: p.id,
+				stage: p.stage,
+				isHidden: p.isHidden,
+				url: photoUrlById.get(p.id) ?? null
+			})),
 			cleanerLedger: ledgerByReport.get(r.id) ?? []
 		})),
 		stats: {
@@ -85,14 +96,14 @@ export const actions: Actions = {
 			return fail(400, { message: 'Keputusan tidak valid.' });
 		}
 		if (decision === 'manipulated' && !note) {
-			return fail(400, { message: 'Catatan wajib diisi untuk keputusan manipulasi.' });
+			return fail(400, { message: 'Catatan wajib diisi untuk keputusan Manipulasi.' });
 		}
 
 		const [report] = await db.select().from(reports).where(eq(reports.id, reportId)).limit(1);
 		if (!report) return fail(404, { message: 'Laporan tidak ditemukan.' });
-		if (!report.autoVerified) return fail(400, { message: 'Laporan ini bukan auto-verified.' });
+		if (!report.autoVerified) return fail(400, { message: 'Laporan ini tidak diverifikasi otomatis.' });
 		const [existing] = await db.select({ id: autoVerifyAudits.id }).from(autoVerifyAudits).where(eq(autoVerifyAudits.reportId, reportId)).limit(1);
-		if (existing) return fail(400, { message: 'Laporan ini sudah disampling.' });
+		if (existing) return fail(400, { message: 'Laporan ini sudah diperiksa.' });
 
 		const deltaRejected = await getConfig('reputation_delta_rejected_after');
 
@@ -137,6 +148,12 @@ export const actions: Actions = {
 			});
 		});
 
-		return { ok: true, message: decision === 'approved' ? 'Sampling disetujui. Sisa poin pending dicairkan.' : 'Sampling ditandai manipulasi. Sisa poin dibatalkan dan reputasi pembersih disesuaikan.' };
+		return {
+			ok: true,
+			message:
+				decision === 'approved'
+					? 'Keputusan Sah disimpan. Sisa poin dicairkan.'
+					: 'Keputusan Manipulasi disimpan. Sisa poin dibatalkan dan reputasi pembersih turun.'
+		};
 	}
 };

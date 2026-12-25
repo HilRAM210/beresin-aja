@@ -64,8 +64,20 @@ export const load: PageServerLoad = async () => {
 	const slaThreshold = new Date(now.getTime() - Number(triageSlaHours) * 60 * 60 * 1000);
 	const overdueTriage = await db.select({ id: reports.id, title: reports.title, createdAt: reports.createdAt, placeLabel: reports.placeLabel })
 		.from(reports).where(and(eq(reports.status, 'reported'), lt(reports.createdAt, slaThreshold))).orderBy(desc(reports.createdAt)).limit(10);
-	const overdueVerification = await db.select({ id: reports.id, title: reports.title, cleanedAt: reports.cleanedAt, placeLabel: reports.placeLabel })
+	const overdueVerificationRows = await db.select({ id: reports.id, title: reports.title, cleanedAt: reports.cleanedAt, overdueAt: reports.overdueAt, placeLabel: reports.placeLabel })
 		.from(reports).where(eq(reports.status, 'overdue_verification')).orderBy(desc(reports.overdueAt)).limit(10);
+	// WS7: waktu verifikasi otomatis = overdueAt + auto_verify_hours;
+	// bila overdueAt kosong, pakai cleanedAt + verification_overdue_hours + auto_verify_hours.
+	const hourMs = 60 * 60 * 1000;
+	const overdueVerification = overdueVerificationRows.map((r) => {
+		const base =
+			r.overdueAt ??
+			(r.cleanedAt ? new Date(r.cleanedAt.getTime() + Number(overdueHours) * hourMs) : null);
+		return {
+			...r,
+			autoVerifyAt: base ? new Date(base.getTime() + Number(autoVerifyHours) * hourMs) : null
+		};
+	});
 	const autoNotSampled = await db.select({ id: reports.id, title: reports.title, verifiedAt: reports.verifiedAt })
 		.from(reports)
 		.leftJoin(autoVerifyAudits, eq(autoVerifyAudits.reportId, reports.id))

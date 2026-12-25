@@ -1,7 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { and, count, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { db } from '#lib/server/db/index';
-import { pointLedger, redemptions, reports, users, verifications } from '#lib/server/db/schema';
+import { pointLedger, redemptions, reports, users, verifications, vouchers } from '#lib/server/db/schema';
 import { requireRole } from '#lib/server/auth/guards';
 import { writeAudit } from '#lib/server/services/audit';
 import type { Actions, PageServerLoad } from './$types';
@@ -69,8 +69,14 @@ export const load: PageServerLoad = async ({ url }) => {
 				.orderBy(desc(verifications.createdAt))
 				.limit(20);
 			const userRedemptions = await db
-				.select({ id: redemptions.id, voucherId: redemptions.voucherId, voucherCodeId: redemptions.voucherCodeId, pointsSpent: redemptions.pointsSpent, createdAt: redemptions.createdAt })
+				.select({
+					id: redemptions.id,
+					voucherName: vouchers.name,
+					pointsSpent: redemptions.pointsSpent,
+					createdAt: redemptions.createdAt
+				})
 				.from(redemptions)
+				.innerJoin(vouchers, eq(redemptions.voucherId, vouchers.id))
 				.where(eq(redemptions.userId, detailId))
 				.orderBy(desc(redemptions.createdAt))
 				.limit(20);
@@ -96,16 +102,17 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const id = Number(form.get('id'));
 		const reason = clean(form.get('reason'));
-		if (!id || !reason) return fail(400, { message: 'User dan alasan wajib diisi.' });
+		const intent = clean(form.get('intent'));
+		if (!id || !reason) return fail(400, { message: 'Akun dan alasan wajib diisi.' });
 		const [target] = await db.select().from(users).where(eq(users.id, id)).limit(1);
-		if (!target) return fail(404, { message: 'User tidak ditemukan.' });
-		if (target.role === 'admin' && !target.isBlocked) {
-			// block admin allowed? admin can be managed in petugas page, but keep safe here too
+		if (!target) return fail(404, { message: 'Akun tidak ditemukan.' });
+		// Niat eksplisit dari tombol ("block" / "unblock"); bila tidak dikirim, perilaku lama (membalik).
+		const nextBlocked = intent === 'block' ? true : intent === 'unblock' ? false : !target.isBlocked;
+		if (target.role === 'admin' && nextBlocked) {
 			const [activeAdmins] = await db.select({ total: count() }).from(users).where(and(eq(users.role, 'admin'), eq(users.isBlocked, false)));
 			if (Number(activeAdmins.total) <= 1) return fail(400, { message: 'Tidak bisa memblokir admin terakhir yang aktif.' });
 			if (target.id === actor.id) return fail(400, { message: 'Tidak bisa memblokir akun sendiri.' });
 		}
-		const nextBlocked = !target.isBlocked;
 		await db.transaction(async (tx) => {
 			await tx.update(users).set({ isBlocked: nextBlocked, updatedAt: new Date() }).where(eq(users.id, id));
 			await writeAudit(tx, {
@@ -117,7 +124,7 @@ export const actions: Actions = {
 				after: { isBlocked: nextBlocked, name: target.name, email: target.email, role: target.role, reason }
 			});
 		});
-		return { ok: true, message: nextBlocked ? 'User diblokir.' : 'Blokir dibuka.' };
+		return { ok: true, message: nextBlocked ? 'Akun diblokir.' : 'Pemblokiran akun dicabut.' };
 	},
 
 	adjustReputation: async ({ request }) => {
@@ -127,10 +134,11 @@ export const actions: Actions = {
 		const delta = Number(form.get('delta'));
 		const reason = clean(form.get('reason'));
 		if (!id || !Number.isFinite(delta) || delta === 0 || !reason) {
-			return fail(400, { message: 'User, delta reputasi (bukan 0), dan alasan wajib diisi.' });
+			return fail(400, { message: 'Akun, perubahan reputasi selain 0, dan alasan wajib diisi.' });
 		}
+		if (Math.abs(delta) > 100) return fail(400, { message: 'Perubahan reputasi harus antara -100 dan 100.' });
 		const [target] = await db.select().from(users).where(eq(users.id, id)).limit(1);
-		if (!target) return fail(404, { message: 'User tidak ditemukan.' });
+		if (!target) return fail(404, { message: 'Akun tidak ditemukan.' });
 		const nextRep = Math.max(0, Math.min(100, target.reputation + delta));
 		await db.transaction(async (tx) => {
 			await tx.update(users).set({ reputation: nextRep, updatedAt: new Date() }).where(eq(users.id, id));
@@ -143,6 +151,6 @@ export const actions: Actions = {
 				after: { reputation: nextRep, delta, reason }
 			});
 		});
-		return { ok: true, message: 'Reputasi diperbarui.' };
+		return { ok: true, message: 'Reputasi pengguna diperbarui.' };
 	}
 };

@@ -22,8 +22,8 @@ const GROUPS: { title: string; description: string; keys: ConfigKey[] }[] = [
 		]
 	},
 	{
-		title: 'Radius & Geofence',
-		description: 'Batas jarak foto, check-in verifikator, dan deteksi duplikat.',
+		title: 'Radius & Wilayah',
+		description: 'Batas jarak foto, kehadiran verifikator, dan deteksi duplikat.',
 		keys: [
 			'photo_radius_m',
 			'pin_drag_max_m',
@@ -36,8 +36,8 @@ const GROUPS: { title: string; description: string; keys: ConfigKey[] }[] = [
 		]
 	},
 	{
-		title: 'SLA & Timeout',
-		description: 'Batas waktu triage, claim, verifikasi, dan kedaluwarsa laporan.',
+		title: 'Batas Waktu',
+		description: 'Batas waktu pemeriksaan, klaim, verifikasi, dan kedaluwarsa laporan.',
 		keys: [
 			'sla_triage_hours',
 			'claim_timeout_hours',
@@ -47,8 +47,8 @@ const GROUPS: { title: string; description: string; keys: ConfigKey[] }[] = [
 		]
 	},
 	{
-		title: 'Anti-Fraud & Upload',
-		description: 'Batas upload dan guard bracket/estimasi.',
+		title: 'Keamanan & Unggahan',
+		description: 'Batas unggahan foto dan penentuan tingkat volume.',
 		keys: [
 			'max_photos_per_report',
 			'max_photo_size_mb',
@@ -57,8 +57,8 @@ const GROUPS: { title: string; description: string; keys: ConfigKey[] }[] = [
 		]
 	},
 	{
-		title: 'Auto-Verify & Hotspot',
-		description: 'Pengendalian auto-verify dan ambang hotspot recurrence.',
+		title: 'Verifikasi Otomatis & Laporan Berulang',
+		description: 'Atur verifikasi otomatis dan deteksi laporan berulang.',
 		keys: [
 			'auto_verify_enabled',
 			'auto_verify_hours',
@@ -71,48 +71,98 @@ const GROUPS: { title: string; description: string; keys: ConfigKey[] }[] = [
 	}
 ];
 
-const LABELS: Record<ConfigKey, string> = {
-	point_reporter: 'Poin pelapor',
-	point_cleaner_ringan: 'Poin pembersih (ringan)',
-	point_cleaner_sedang: 'Poin pembersih (sedang)',
-	point_cleaner_berat: 'Poin pembersih (berat)',
-	point_verifier: 'Poin verifikator',
-	reputation_initial: 'Reputasi awal',
-	reputation_delta_clean: 'Delta reputasi (bersih terverifikasi)',
-	reputation_delta_invalid: 'Delta reputasi (laporan invalid)',
-	reputation_delta_rejected_after: 'Delta reputasi (rejected after)',
-	photo_radius_m: 'Radius foto (m)',
-	pin_drag_max_m: 'Maks. geser pin (m)',
-	verifier_checkin_radius_m: 'Radius check-in verifikator (m)',
-	verifier_max_distance_m: 'Jarak maks. verifikator (m)',
-	verifier_min_reputation: 'Reputasi min. verifikator',
-	duplicate_radius_m: 'Radius duplikat (m)',
-	duplicate_window_hours: 'Jendela duplikat (jam)',
-	hotspot_threshold: 'Ambang hotspot (jumlah recurrence)',
-	hotspot_period_days: 'Periode hotspot (hari)',
-	hotspot_radius_m: 'Radius hotspot (m)',
-	sla_triage_hours: 'SLA triage (jam)',
-	claim_timeout_hours: 'Timeout claim (jam)',
-	verification_deadline_hours: 'Deadline verifikasi (jam)',
-	verification_overdue_hours: 'Overdue verifikasi (jam)',
-	report_expiry_days: 'Kedaluwarsa laporan (hari)',
-	auto_verify_enabled: 'Auto-verify aktif',
-	auto_verify_hours: 'Delay auto-verify (jam)',
-	auto_verify_point_ratio: 'Rasio poin auto-verify (0-1)',
-	auto_verify_min_reputation: 'Reputasi min. auto-verify',
-	auto_verify_max_span_hours: 'Maks. rentang before-after auto-verify (jam)',
-	bracket_cap_step: 'Cap kenaikan bracket (step)',
-	max_photos_per_report: 'Maks. foto per laporan',
-	max_photo_size_mb: 'Maks. ukuran foto (MB)',
-	voucher_code_expiry_days: 'Masa berlaku kode voucher (hari, 0=tanpa batas)'
+/** Label & aturan input per key (aturan nilai mengikuti `config-schema.ts`). */
+interface ConfigFieldMeta {
+	label: string;
+	/** Petunjuk pendek untuk manusia (tanpa nama key). */
+	hint?: string;
+	min?: number;
+	max?: number;
+	step: string;
+}
+
+const FIELDS: Record<ConfigKey, ConfigFieldMeta> = {
+	point_reporter: { label: 'Poin pelapor', min: 0, step: '1' },
+	point_cleaner_ringan: { label: 'Poin pembersih (ringan)', min: 0, step: '1' },
+	point_cleaner_sedang: { label: 'Poin pembersih (sedang)', min: 0, step: '1' },
+	point_cleaner_berat: { label: 'Poin pembersih (berat)', min: 0, step: '1' },
+	point_verifier: { label: 'Poin verifikator', min: 0, step: '1' },
+	reputation_initial: { label: 'Reputasi awal', min: 0, max: 100, step: '1' },
+	reputation_delta_clean: { label: 'Perubahan reputasi (bersih terverifikasi)', step: '1' },
+	reputation_delta_invalid: { label: 'Perubahan reputasi (laporan tidak sah)', step: '1' },
+	reputation_delta_rejected_after: { label: 'Perubahan reputasi (bukti ditolak)', step: '1' },
+	photo_radius_m: { label: 'Radius foto (m)', min: 1, step: 'any' },
+	pin_drag_max_m: { label: 'Geser pin maksimal (m)', min: 1, step: 'any' },
+	verifier_checkin_radius_m: { label: 'Radius kehadiran verifikator (m)', min: 1, step: 'any' },
+	verifier_max_distance_m: { label: 'Jarak maksimal verifikator (m)', min: 1, step: 'any' },
+	verifier_min_reputation: { label: 'Reputasi minimal verifikator', min: 0, max: 100, step: '1' },
+	duplicate_radius_m: { label: 'Radius duplikat (m)', min: 1, step: 'any' },
+	duplicate_window_hours: { label: 'Rentang waktu duplikat (jam)', min: 0, step: 'any' },
+	hotspot_threshold: { label: 'Ambang laporan berulang (jumlah)', min: 1, step: '1' },
+	hotspot_period_days: { label: 'Periode laporan berulang (hari)', min: 1, step: '1' },
+	hotspot_radius_m: { label: 'Radius laporan berulang (m)', min: 1, step: 'any' },
+	sla_triage_hours: { label: 'Batas pemeriksaan laporan (jam)', min: 0, step: 'any' },
+	claim_timeout_hours: { label: 'Batas klaim (jam)', min: 0, step: 'any' },
+	verification_deadline_hours: { label: 'Batas verifikasi (jam)', min: 0, step: 'any' },
+	verification_overdue_hours: { label: 'Batas lewat tenggat verifikasi (jam)', min: 0, step: 'any' },
+	report_expiry_days: { label: 'Kedaluwarsa laporan (hari)', min: 0, step: '1' },
+	auto_verify_enabled: { label: 'Verifikasi otomatis', step: '1' },
+	auto_verify_hours: { label: 'Jeda verifikasi otomatis (jam)', min: 0, step: 'any' },
+	auto_verify_point_ratio: {
+		label: 'Rasio poin verifikasi otomatis',
+		hint: 'Angka 0 sampai 1.',
+		min: 0,
+		max: 1,
+		step: '0.05'
+	},
+	auto_verify_min_reputation: {
+		label: 'Reputasi minimal verifikasi otomatis',
+		min: 0,
+		max: 100,
+		step: '1'
+	},
+	auto_verify_max_span_hours: {
+		label: 'Rentang maksimal foto sebelum dan sesudah untuk verifikasi otomatis (jam)',
+		min: 0,
+		step: 'any'
+	},
+	bracket_cap_step: { label: 'Batas kenaikan tingkat volume (tingkat)', min: 1, step: '1' },
+	max_photos_per_report: { label: 'Maksimal foto per laporan', min: 1, step: '1' },
+	max_photo_size_mb: { label: 'Maksimal ukuran foto (MB)', min: 1, step: 'any' },
+	voucher_code_expiry_days: {
+		label: 'Masa berlaku kode voucher (hari)',
+		hint: 'Isi 0 untuk tanpa batas.',
+		min: 0,
+		step: '1'
+	}
 };
 
 export const load: PageServerLoad = async () => {
 	const user = requireRole('admin');
 	const values = await getAllConfig();
 	const meta = Object.fromEntries(
-		CONFIG_KEYS.map((k) => [k, { label: LABELS[k], type: typeof configDefinitions[k].default }])
-	) as Record<ConfigKey, { label: string; type: 'number' | 'boolean' | 'string' }>;
+		CONFIG_KEYS.map((k) => [
+			k,
+			{
+				label: FIELDS[k].label,
+				hint: FIELDS[k].hint,
+				type: typeof configDefinitions[k].default,
+				min: FIELDS[k].min,
+				max: FIELDS[k].max,
+				step: FIELDS[k].step
+			}
+		])
+	) as Record<
+		ConfigKey,
+		{
+			label: string;
+			hint?: string;
+			type: 'number' | 'boolean' | 'string';
+			min?: number;
+			max?: number;
+			step: string;
+		}
+	>;
 	return { user, values, groups: GROUPS, meta };
 };
 
@@ -129,7 +179,7 @@ export const actions: Actions = {
 				const raw = typeof configDefinitions[key].default === 'boolean' ? (form.get(key) === 'on' ? 'true' : 'false') : form.get(key);
 				await setConfig(key, raw, user.id);
 			}
-			return { ok: true, message: `Tersimpan (${keys.length} konfigurasi). Perubahan tercatat di audit log.` };
+			return { ok: true, message: 'Perubahan tersimpan dan tercatat di Riwayat Aktivitas.' };
 		} catch (err) {
 			if (isDomainError(err)) return fail(err.status, { message: err.message });
 			const message = err instanceof Error ? err.message : 'Gagal menyimpan konfigurasi.';

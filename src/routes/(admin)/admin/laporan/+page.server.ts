@@ -4,7 +4,8 @@ import { db } from '#lib/server/db/index';
 import { pointLedger, reportPhotos, reports, users, verifications } from '#lib/server/db/schema';
 import { requireRole } from '#lib/server/auth/guards';
 import { writeAudit } from '#lib/server/services/audit';
-import { assertTransition, type ReportStatus } from '#lib/server/services/reports/state';
+import { statusLabel } from '#lib/labels';
+import type { ReportStatus } from '#lib/server/services/reports/state';
 import type { Actions, PageServerLoad } from './$types';
 
 function clean(v: FormDataEntryValue | null) {
@@ -99,7 +100,9 @@ export const actions: Actions = {
 		const [before] = await db.select().from(reports).where(eq(reports.id, reportId)).limit(1);
 		if (!before) return fail(404, { message: 'Laporan tidak ditemukan.' });
 		if (!canOverride(before.status as ReportStatus, nextStatus)) {
-			return fail(400, { message: `Perubahan status ${before.status} -> ${nextStatus} tidak diizinkan.` });
+			return fail(400, {
+				message: `Perubahan status dari ${statusLabel(before.status)} ke ${statusLabel(nextStatus)} tidak diizinkan.`
+			});
 		}
 
 		await db.transaction(async (tx) => {
@@ -137,9 +140,9 @@ export const actions: Actions = {
 		const relatedReportId = form.get('relatedReportId') ? Number(form.get('relatedReportId')) : null;
 		const reason = clean(form.get('reason'));
 		if (!reportId || !reason) return fail(400, { message: 'Laporan dan alasan wajib diisi.' });
-		if (relationType && !['duplicate', 'recurrence'].includes(relationType)) return fail(400, { message: 'Tipe relasi tidak valid.' });
-		if (relationType === 'duplicate' && !relatedReportId) return fail(400, { message: 'Laporan utama duplikat wajib dipilih.' });
-		if (relatedReportId === reportId) return fail(400, { message: 'Relasi tidak boleh menunjuk laporan yang sama.' });
+		if (relationType && !['duplicate', 'recurrence'].includes(relationType)) return fail(400, { message: 'Jenis relasi tidak dikenal.' });
+		if (relationType === 'duplicate' && !relatedReportId) return fail(400, { message: 'Nomor laporan utama wajib diisi.' });
+		if (relatedReportId === reportId) return fail(400, { message: 'Laporan terkait tidak boleh laporan yang sama.' });
 
 		const [before] = await db.select().from(reports).where(eq(reports.id, reportId)).limit(1);
 		if (!before) return fail(404, { message: 'Laporan tidak ditemukan.' });
@@ -192,6 +195,6 @@ export const actions: Actions = {
 				after: { isHidden: !photo.isHidden, reportId: photo.reportId, reason }
 			});
 		});
-		return { ok: true, message: photo.isHidden ? 'Foto ditampilkan kembali.' : 'Foto disembunyikan (takedown).' };
+		return { ok: true, message: photo.isHidden ? 'Foto ditampilkan kembali.' : 'Foto disembunyikan.' };
 	}
 };

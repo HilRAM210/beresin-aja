@@ -14,7 +14,7 @@ export const load: PageServerLoad = async ({ url }) => {
 
 	const where = [] as any[];
 	if (action) where.push(eq(auditLog.action, action));
-	if (entity) where.push(ilike(auditLog.entity, `%${entity}%`));
+	if (entity) where.push(eq(auditLog.entity, entity));
 	if (actor) where.push(ilike(users.name, `%${actor}%`));
 	if (from) {
 		const d = new Date(from);
@@ -53,9 +53,16 @@ export const load: PageServerLoad = async ({ url }) => {
 		.orderBy(auditLog.action)
 		.limit(200);
 
+	const entityOptions = await db
+		.selectDistinct({ entity: auditLog.entity })
+		.from(auditLog)
+		.orderBy(auditLog.entity)
+		.limit(200);
+
 	return {
 		rows,
 		actionOptions: actionOptions.map((r) => r.action),
+		entityOptions: entityOptions.map((r) => r.entity),
 		filters: { action, entity, actor, from, to }
 	};
 };

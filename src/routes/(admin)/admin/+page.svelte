@@ -5,10 +5,11 @@
 	import SectionCard from '#lib/components/ui/SectionCard.svelte';
 	import TableShell from '#lib/components/ui/TableShell.svelte';
 	import MapView from '#lib/components/map/MapView.svelte';
+	import MapLegend from '#lib/components/map/MapLegend.svelte';
 	import AppChart from '#lib/components/chart/AppChart.svelte';
 	import StatusBadge from '#lib/components/ui/StatusBadge.svelte';
 	import Button from '#lib/components/ui/Button.svelte';
-	import Chip from '#lib/components/ui/Chip.svelte';
+	import DeadlineChip from '#lib/components/ui/DeadlineChip.svelte';
 	import {
 		AlertTriangle,
 		ArrowRight,
@@ -27,6 +28,8 @@
 		STATUS_CHART_COLORS,
 		STATUS_MAP_COLORS
 	} from '#lib/components/chart/chart-colors';
+	import { statusShort } from '#lib/labels';
+	import { formatDateTime, formatNumber } from '#lib/utils/format';
 	import { toneClasses, type Tone } from '#lib/components/ui/tones';
 	import type { PageProps } from './$types';
 
@@ -43,17 +46,6 @@
 		'invalid',
 		'expired'
 	];
-	const statusLabels: Record<string, string> = {
-		reported: 'Dilaporkan',
-		valid: 'Valid',
-		claimed: 'Di-claim',
-		cleaned: 'Menunggu verifikasi',
-		overdue_verification: 'Overdue verifikasi',
-		verified_clean: 'Terverifikasi bersih',
-		rejected_after: 'Ditolak setelah bersih',
-		invalid: 'Invalid',
-		expired: 'Kedaluwarsa'
-	};
 
 	const kpi = $derived(data.kpi);
 	const ok48 = $derived(kpi.pctVerifiedWithin48 >= 70);
@@ -64,7 +56,7 @@
 	const statusRows = $derived(
 		statusOrder.map((s) => ({
 			status: s,
-			label: statusLabels[s] ?? s,
+			label: statusShort(s),
 			count: data.statusMap[s] ?? 0,
 			color: STATUS_CHART_COLORS[s] ?? '#94a3b8'
 		}))
@@ -141,7 +133,7 @@
 			id: p.id,
 			lat: p.lat,
 			lng: p.lng,
-			title: `#${p.id} · ${p.title}`,
+			title: `Laporan #${p.id} ${p.title}`,
 			color: STATUS_MAP_COLORS[p.status] ?? '#168a4d'
 		}))
 	);
@@ -154,72 +146,73 @@
 		href: string;
 		icon: any;
 		tone: Tone;
-		sample?: string;
+		sample?: { id: number; title: string };
+		autoVerifyAt?: Date | string | null;
 	};
 
 	const attentionRows = $derived<AttentionRow[]>([
 		{
 			key: 'triage',
-			title: 'Lewat SLA triage',
-			description: 'Laporan REPORTED belum ditriage melewati batas SLA.',
+			title: 'Lewat batas triase',
+			description: 'Laporan baru belum diperiksa dan sudah melewati batas triase.',
 			count: data.attention.overdueTriage.length,
 			href: data.attention.overdueTriage[0]
 				? `/admin/laporan?id=${data.attention.overdueTriage[0].id}`
 				: '/admin/laporan',
 			icon: Clock,
 			tone: 'amber',
-			sample: data.attention.overdueTriage[0]?.title
+			sample: data.attention.overdueTriage[0]
 		},
 		{
 			key: 'overdue',
-			title: 'Overdue verifikasi',
-			description: 'Laporan CLEANED lewat batas overdue, butuh keputusan.',
+			title: 'Lewat tenggat verifikasi',
+			description: 'Laporan lewat batas verifikasi dan butuh keputusan.',
 			count: data.attention.overdueVerification.length,
 			href: data.attention.overdueVerification[0]
 				? `/admin/laporan?id=${data.attention.overdueVerification[0].id}`
 				: '/admin/laporan',
 			icon: Hourglass,
 			tone: 'rose',
-			sample: data.attention.overdueVerification[0]?.title
+			sample: data.attention.overdueVerification[0],
+			autoVerifyAt: data.attention.overdueVerification[0]?.autoVerifyAt
 		},
 		{
 			key: 'sampling',
-			title: 'Auto-verified belum disampling',
-			description: 'Laporan auto-verify menunggu audit sampling admin.',
+			title: 'Belum diperiksa',
+			description: 'Laporan yang diverifikasi otomatis menunggu pemeriksaan sampel.',
 			count: data.attention.autoNotSampled.length,
 			href: '/admin/sampling',
 			icon: ClipboardCheck,
 			tone: 'violet',
-			sample: data.attention.autoNotSampled[0]?.title
+			sample: data.attention.autoNotSampled[0]
 		},
 		{
 			key: 'manual',
-			title: 'Butuh bracket manual',
-			description: 'Estimasi AI gagal; bracket perlu diisi petugas/verifikator.',
+			title: 'Butuh penentuan tingkat',
+			description: 'Estimasi otomatis gagal; tingkat volume perlu ditetapkan.',
 			count: data.attention.needsManual.length,
 			href: data.attention.needsManual[0]
 				? `/admin/laporan?id=${data.attention.needsManual[0].id}`
 				: '/admin/laporan',
 			icon: AlertTriangle,
 			tone: 'sky',
-			sample: data.attention.needsManual[0]?.title
+			sample: data.attention.needsManual[0]
 		}
 	]);
 	const activeAttention = $derived(attentionRows.filter((r) => r.count > 0));
 </script>
 
 <svelte:head>
-	<title>Dashboard Admin - Beresin Aja</title>
+	<title>Dashboard - Beresin Aja</title>
 </svelte:head>
 
 <div class="space-y-5">
 	<PageHeader
-		eyebrow="Dashboard"
-		title="Ringkasan Operasional"
-		subtitle="Pantauan laporan, verifikasi, dan ekonomi poin 7 hari terakhir."
+		eyebrow="Ringkasan"
+		title="Dashboard"
+		subtitle="Pantauan laporan, verifikasi, dan poin."
 	>
 		{#snippet actions()}
-			<Chip tone="neutral">7 hari terakhir</Chip>
 			<Button href="/admin/laporan" variant="secondary" size="sm">Lihat Laporan</Button>
 		{/snippet}
 	</PageHeader>
@@ -227,30 +220,30 @@
 	<!-- KPI utama -->
 	<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
 		<StatCard
-			label="Valid terverifikasi ≤48 jam"
-			value={`${kpi.pctVerifiedWithin48}%`}
-			hint={`target ≥ 70% · ${kpi.verifiedWithSlaCount} laporan punya timestamp`}
+			label="Laporan selesai dalam 48 jam"
+			value={`${formatNumber(kpi.pctVerifiedWithin48)}%`}
+			hint={`Target minimal 70% dari ${formatNumber(kpi.verifiedWithSlaCount)} laporan yang sudah berdata waktu.`}
 			icon={CheckCircle2}
 			tone={ok48 ? 'emerald' : 'amber'}
 		/>
 		<StatCard
-			label="Laporan invalid"
-			value={`${kpi.pctInvalid}%`}
-			hint={`target < 5% · dari ${kpi.totalReports} total laporan`}
+			label="Laporan tidak sah"
+			value={`${formatNumber(kpi.pctInvalid)}%`}
+			hint={`Target di bawah 5% dari ${formatNumber(kpi.totalReports)} laporan.`}
 			icon={AlertTriangle}
 			tone={okInvalid ? 'emerald' : 'rose'}
 		/>
 		<StatCard
-			label="CLEANED menggantung"
-			value={kpi.hangingCleaned}
-			hint="target 0 · lewat batas overdue + auto-verify"
+			label="Laporan menggantung"
+			value={formatNumber(kpi.hangingCleaned)}
+			hint="Target 0. Melewati batas verifikasi otomatis."
 			icon={Hourglass}
 			tone={okHanging ? 'emerald' : 'rose'}
 		/>
 		<StatCard
-			label="Poin cair tanpa VERIFIED_CLEAN"
-			value={kpi.pointsWithoutVerifiedClean}
-			hint="target 0 · poin hanya cair setelah verified"
+			label="Poin cair sebelum laporan selesai"
+			value={formatNumber(kpi.pointsWithoutVerifiedClean)}
+			hint="Target 0. Poin hanya cair setelah laporan selesai."
 			icon={Coins}
 			tone={okPoints ? 'emerald' : 'rose'}
 		/>
@@ -259,15 +252,15 @@
 	<!-- KPI ringkas -->
 	<div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
 		<StatBreakdownCard
-			label="Proporsi auto-verified"
+			label="Proporsi verifikasi otomatis"
 			icon={ClipboardCheck}
 			tone="violet"
-			hint={`${kpi.autoProp}% dari ${kpi.verifiedCleanCount} laporan verified_clean`}
+			hint={`${formatNumber(kpi.autoProp)}% dari ${formatNumber(kpi.verifiedCleanCount)} laporan yang selesai.`}
 			rows={[
 				{
 					key: 'auto',
-					label: 'Auto-verified',
-					short: 'Auto',
+					label: 'Verifikasi otomatis',
+					short: 'Otomatis',
 					value: kpi.autoVerifiedCount,
 					color: '#8b5cf6'
 				},
@@ -281,9 +274,9 @@
 			]}
 		/>
 		<StatCard
-			label="Voucher double-redeem"
-			value={`${kpi.voucherDoubleRedeem}%`}
-			hint={`target 0 · ${kpi.redeemedCodes} kode tertukar`}
+			label="Penukaran ganda voucher"
+			value={`${formatNumber(kpi.voucherDoubleRedeem)}%`}
+			hint={`Target 0. ${formatNumber(kpi.redeemedCodes)} kode sudah ditukar.`}
 			icon={Gift}
 			tone="emerald"
 		/>
@@ -294,7 +287,7 @@
 		<div class="xl:col-span-2">
 			<SectionCard
 				title="Wilayah Operasional"
-				description="Pantauan sebaran laporan aktif & selesai di area pilot Provinsi Banten."
+				description="Pantauan sebaran laporan aktif dan selesai di area pilot Provinsi Banten."
 				icon={MapPin}
 				tone="brand"
 			>
@@ -304,13 +297,8 @@
 					</span>
 				{/snippet}
 				<MapView pins={mapPins} height="380px" />
-				<div class="mt-3 flex flex-wrap gap-3 text-[11px] font-semibold text-[#52625b]">
-					<span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-amber-500"></span>Dilaporkan</span>
-					<span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-blue-500"></span>Valid</span>
-					<span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-violet-500"></span>Di-claim</span>
-					<span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-orange-500"></span>Menunggu verifikasi</span>
-					<span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-rose-600"></span>Overdue</span>
-					<span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-emerald-500"></span>Selesai</span>
+				<div class="mt-3">
+					<MapLegend />
 				</div>
 				<div class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
 					<div class="rounded-2xl border border-line bg-surface p-3">
@@ -319,15 +307,15 @@
 					</div>
 					<div class="rounded-2xl border border-line bg-surface p-3">
 						<p class="text-[10px] font-bold tracking-wide text-muted uppercase">Titik aktif</p>
-						<p class="mt-0.5 text-sm font-extrabold text-ink tabular-nums">{activePoints} lokasi</p>
+						<p class="mt-0.5 text-sm font-extrabold text-ink tabular-nums">{formatNumber(activePoints)} lokasi</p>
 					</div>
 					<div class="rounded-2xl border border-line bg-surface p-3">
 						<p class="text-[10px] font-bold tracking-wide text-muted uppercase">Laporan hari ini</p>
-						<p class="mt-0.5 text-sm font-extrabold text-ink tabular-nums">{todayIn} laporan</p>
+						<p class="mt-0.5 text-sm font-extrabold text-ink tabular-nums">{formatNumber(todayIn)} laporan</p>
 					</div>
 					<div class="rounded-2xl border border-line bg-surface p-3">
 						<p class="text-[10px] font-bold tracking-wide text-muted uppercase">Terverifikasi</p>
-						<p class="mt-0.5 text-sm font-extrabold text-brand-700 tabular-nums">{kpi.verifiedCleanCount} laporan</p>
+						<p class="mt-0.5 text-sm font-extrabold text-brand-700 tabular-nums">{formatNumber(kpi.verifiedCleanCount)} laporan</p>
 					</div>
 				</div>
 			</SectionCard>
@@ -353,24 +341,50 @@
 				<div class="-mx-2 flex flex-col">
 					{#each activeAttention as item (item.key)}
 						{@const Icon = item.icon}
-						<a
-							href={item.href}
-							class="flex items-center gap-3 rounded-2xl px-2 py-2.5 transition-colors hover:bg-surface"
-						>
-							<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl {toneClasses[item.tone].icon}">
-								<Icon size={17} />
-							</span>
-							<span class="min-w-0 flex-1">
-								<span class="block text-sm font-semibold text-ink">{item.title}</span>
-								<span class="block truncate text-[11px] text-muted">
-									{item.sample ?? item.description}
+						<div class="rounded-2xl px-2 py-2.5">
+							<div class="flex items-center gap-3">
+								<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl {toneClasses[item.tone].icon}">
+									<Icon size={17} />
 								</span>
-							</span>
-							<span class="rounded-full bg-surface px-2 py-0.5 text-[11px] font-extrabold text-ink tabular-nums">
-								{item.count}
-							</span>
-							<ArrowRight size={15} class="shrink-0 text-muted" />
-						</a>
+								<div class="min-w-0 flex-1">
+									<div class="flex items-center gap-2">
+										<a class="min-w-0 truncate text-sm font-semibold text-ink hover:text-brand-700" href={item.href}>
+											{item.title}
+										</a>
+										<span class="shrink-0 rounded-full bg-surface px-2 py-0.5 text-[11px] font-extrabold text-ink tabular-nums">
+											{formatNumber(item.count)}
+										</span>
+									</div>
+									<p class="mt-0.5 text-[11px] text-muted">{item.description}</p>
+								</div>
+								<a class="shrink-0 text-muted hover:text-brand-700" href={item.href} aria-label={`Buka ${item.title}`}>
+									<ArrowRight size={15} />
+								</a>
+							</div>
+							{#if item.sample}
+								<p class="mt-1 flex items-baseline gap-1.5 pl-12 text-[11px]">
+									<span class="shrink-0 text-muted">Laporan terkait:</span>
+									<a
+										class="min-w-0 truncate font-semibold text-brand-700 hover:underline"
+										href={`/admin/laporan?id=${item.sample.id}`}
+										title={item.sample.title}
+									>
+										<span class="tabular-nums">#{item.sample.id}</span>
+										{item.sample.title}
+									</a>
+								</p>
+							{/if}
+							{#if item.autoVerifyAt}
+								<div class="mt-1.5 pl-12">
+									<DeadlineChip
+										deadline={item.autoVerifyAt}
+										label="verifikasi otomatis"
+										consequence="Poin cair otomatis dan masuk pemeriksaan sampel"
+										expiredMode="processing"
+									/>
+								</div>
+							{/if}
+						</div>
 					{/each}
 				</div>
 			{/if}
@@ -381,8 +395,8 @@
 	<div class="grid items-stretch gap-5 xl:grid-cols-3">
 		<div class="xl:col-span-2">
 			<SectionCard
-				title="Tren Laporan"
-				description={`Total ${trendTotal} laporan dalam 7 hari terakhir.`}
+				title="Tren Laporan (7 hari terakhir)"
+				description={`Total ${formatNumber(trendTotal)} laporan.`}
 				icon={FileText}
 				tone="brand"
 			>
@@ -399,8 +413,8 @@
 			{#if statusNonZero.length === 0}
 				<p class="py-6 text-center text-sm text-muted">Belum ada laporan.</p>
 			{:else}
-				<div class="flex items-center gap-4">
-					<div class="w-[42%] shrink-0">
+				<div class="flex flex-col gap-4 sm:flex-row sm:items-center">
+					<div class="w-full shrink-0 sm:w-[42%]">
 						<AppChart type="doughnut" data={statusData} options={statusOptions} height="168px" />
 					</div>
 					<ul class="min-w-0 flex-1 space-y-1">
@@ -408,9 +422,9 @@
 							<li class="flex items-center gap-2 py-0.5">
 								<span class="h-2.5 w-2.5 shrink-0 rounded-full" style={`background:${row.color}`}></span>
 								<span class="min-w-0 flex-1 truncate text-xs text-ink" title={row.label}>{row.label}</span>
-								<span class="text-xs font-extrabold text-ink tabular-nums">{row.count}</span>
+								<span class="text-xs font-extrabold text-ink tabular-nums">{formatNumber(row.count)}</span>
 								<span class="w-9 text-right text-[11px] text-muted tabular-nums">
-									{Math.round((row.count / totalStatus) * 100)}%
+									{formatNumber(Math.round((row.count / totalStatus) * 100))}%
 								</span>
 							</li>
 						{/each}
@@ -423,7 +437,7 @@
 	<!-- Laporan terbaru -->
 	<SectionCard
 		title="Laporan Terbaru"
-		description="8 laporan terakhir yang masuk."
+		description="Laporan terbaru yang masuk."
 		icon={FileText}
 		tone="brand"
 		bodyClass="px-0 pt-2 pb-0"
@@ -434,12 +448,12 @@
 		{#if data.latest.length === 0}
 			<p class="px-5 py-8 text-center text-sm text-muted">Belum ada laporan masuk.</p>
 		{:else}
-			<TableShell bare>
+			<TableShell bare cards>
 				<table>
 					<thead>
 						<tr>
 							<th>Laporan</th>
-							<th>Pelapor &amp; Lokasi</th>
+							<th>Pelapor dan Lokasi</th>
 							<th>Masuk</th>
 							<th>Status</th>
 						</tr>
@@ -447,25 +461,23 @@
 					<tbody>
 						{#each data.latest as r (r.id)}
 							<tr>
-								<td>
+								<td data-label="Laporan">
 									<a
 										class="font-semibold text-ink hover:text-brand-700"
 										href={`/admin/laporan?id=${r.id}`}
 									>
-										#{r.id} · {r.title}
+										<span class="tabular-nums">#{r.id}</span>
+										{r.title}
 									</a>
 								</td>
-								<td class="text-xs text-muted">
-									{r.reporterName}
+								<td data-label="Pelapor dan Lokasi" class="text-xs text-muted">
+									<div>{r.reporterName}</div>
 									<div>{r.placeLabel ?? '-'}</div>
 								</td>
-								<td class="text-xs whitespace-nowrap text-muted tabular-nums">
-									{new Date(r.createdAt).toLocaleString('id-ID', {
-										dateStyle: 'medium',
-										timeStyle: 'short'
-									})}
+								<td data-label="Masuk" class="text-xs text-muted tabular-nums">
+									{formatDateTime(r.createdAt)}
 								</td>
-								<td>
+								<td data-label="Status">
 									<StatusBadge status={r.status} autoVerified={r.autoVerified} />
 								</td>
 							</tr>
