@@ -1,5 +1,9 @@
 /**
- * Seed idempotent: config default, akun admin pertama, katalog voucher contoh.
+ * Seed idempoten **aman produksi**: config default + 1 akun admin pertama.
+ * - Tidak ada data contoh / voucher contoh di mode default.
+ * - `ADMIN_EMAIL` & `ADMIN_PASSWORD` WAJIB diisi (tidak ada lagi password default `admin12345`).
+ * - Mode development: `npm run db:seed:dev` (atau `scripts/seed.ts --dev`) menambah 3 voucher contoh;
+ *   fixture laporan petugas dijalankan terpisah oleh `scripts/seed-petugas.ts`.
  *
  * Jalankan: `npm run db:seed` (dijalankan via node --import tsx --env-file=.env)
  * CATATAN: script ini sengaja TIDAK mengimpor modul SvelteKit (`$app/env/*`) —
@@ -9,6 +13,7 @@ import { hash } from '@node-rs/argon2';
 import { eq } from 'drizzle-orm';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
+import { pathToFileURL } from 'node:url';
 import * as schema from '../src/lib/server/db/schema';
 import {
 	CONFIG_DEFAULTS,
@@ -16,57 +21,9 @@ import {
 	parseConfigValue
 } from '../src/lib/server/services/config-schema';
 
-const url = process.env.DATABASE_URL;
-if (!url) {
-	console.error('DATABASE_URL belum di-set. Isi .env lalu jalankan ulang.');
-	process.exit(1);
-}
-
-const client = postgres(url, { max: 1, prepare: false });
-const db = drizzle({ client, schema });
-
-async function seedConfig(): Promise<number> {
-	let created = 0;
-	for (const key of CONFIG_KEYS) {
-		const value = parseConfigValue(key, CONFIG_DEFAULTS[key]);
-		const res = await db
-			.insert(schema.appConfig)
-			.values({ key, value })
-			.onConflictDoNothing({ target: schema.appConfig.key });
-		// postgres-js: res.count = jumlah baris ter-insert
-		if (res.count > 0) created++;
-	}
-	return created;
-}
-
-async function seedAdmin(): Promise<void> {
-	const email = process.env.ADMIN_EMAIL || 'admin@beresinaja.local';
-	const password = process.env.ADMIN_PASSWORD || 'admin12345';
-	if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD) {
-		console.warn('ADMIN_EMAIL/ADMIN_PASSWORD tidak di-set — memakai default dev (admin@beresinaja.local / admin12345).');
-	}
-
-	const existing = await db
-		.select({ id: schema.users.id })
-		.from(schema.users)
-		.where(eq(schema.users.email, email))
-		.limit(1);
-	if (existing.length > 0) {
-		console.log(`Admin ${email} sudah ada (id ${existing[0].id}) — dilewati.`);
-		return;
-	}
-
-	const passwordHash = await hash(password);
-	const inserted = await db
-		.insert(schema.users)
-		.values({
-			email,
-			name: 'Admin Utama',
-			passwordHash,
-			role: 'admin'
-		})
-		.returning({ id: schema.users.id });
-	console.log(`Admin ${email} dibuat (id ${inserted[0].id}).`);
+export interface SeedOptions {
+	/** Mode development: tambahkan voucher contoh. Jangan dipakai di produksi. */
+	dev?: boolean;
 }
 
 const SAMPLE_VOUCHERS = [
@@ -75,32 +32,99 @@ const SAMPLE_VOUCHERS = [
 	{ name: 'Voucher Gojek Rp 15.000', kind: 'gojek', pointCost: 750 }
 ];
 
-async function seedVouchers(): Promise<void> {
-	const existing = await db.select({ id: schema.vouchers.id }).from(schema.vouchers).limit(1);
-	if (existing.length > 0) {
-		console.log('Voucher contoh sudah ada — dilewati.');
-		return;
+/**
+ * Jalankan seed: config default + admin pertama (+ voucher contoh bila `dev: true`).
+ * Idempoten — aman dijalankan berulang.
+ */
+export async function seedDatabase(opts: SeedOptions = {}): Promise<void> {
+	const url = process.env.DATABASE_URL;
+	if (!url) {
+		throw new Error('DATABASE_URL belum di-set. Isi .env lalu jalankan ulang.');
 	}
-	for (const v of SAMPLE_VOUCHERS) {
-		await db.insert(schema.vouchers).values(v);
+	const adminEmail = process.env.ADMIN_EMAIL?.trim();
+	const adminPassword = process.env.ADMIN_PASSWORD;
+	if (!adminEmail || !adminPassword) {
+		throw new Error(
+			'ADMIN_EMAIL dan ADMIN_PASSWORD wajib diisi di .env untuk membuat akun admin pertama (tidak ada password default).'
+		);
 	}
-	console.log(`${SAMPLE_VOUCHERS.length} voucher contoh dibuat.`);
+	if (adminPassword.length < 8) {
+		throw new Error('ADMIN_PASSWORD minimal 8 karakter.');
+	}
+
+	const client = postgres(url, { max: 1, prepare: false });
+	const db = drizzle({ client, schema });
+
+	try {
+		console.log('== Seed Beresin Aja ==');
+
+		// --- config default ---
+		let configCreated = 0;
+		for (const key of CONFIG_KEYS) {
+			const value = parseConfigValue(key, CONFIG_DEFAULTS[key]);
+			const res = await db
+				.insert(schema.appConfig)
+				.values({ key, value })
+				.onConflictDoNothing({ target: schema.appConfig.key });
+			if (res.count > 0) configCreated++;
+		}
+		console.log(
+			`Config: ${CONFIG_KEYS.length} key (${configCreated} baru, ${CONFIG_KEYS.length - configCreated} sudah ada).`
+		);
+
+		// --- 1 akun admin pertama ---
+		const existing = await db
+			.select({ id: schema.users.id })
+			.from(schema.users)
+			.where(eq(schema.users.email, adminEmail))
+			.limit(1);
+		if (existing.length > 0) {
+			console.log(`Admin ${adminEmail} sudah ada (id ${existing[0].id}) — dilewati.`);
+		} else {
+			const passwordHash = await hash(adminPassword);
+			const inserted = await db
+				.insert(schema.users)
+				.values({
+					email: adminEmail,
+					name: 'Admin Utama',
+					passwordHash,
+					role: 'admin'
+				})
+				.returning({ id: schema.users.id });
+			console.log(`Admin ${adminEmail} dibuat (id ${inserted[0].id}).`);
+		}
+
+		// --- voucher contoh: HANYA mode dev ---
+		if (opts.dev) {
+			const voucherExisting = await db
+				.select({ id: schema.vouchers.id })
+				.from(schema.vouchers)
+				.limit(1);
+			if (voucherExisting.length > 0) {
+				console.log('Voucher contoh sudah ada — dilewati.');
+			} else {
+				for (const v of SAMPLE_VOUCHERS) {
+					await db.insert(schema.vouchers).values(v);
+				}
+				console.log(`${SAMPLE_VOUCHERS.length} voucher contoh dibuat (mode dev).`);
+			}
+		} else {
+			console.log('Voucher contoh dilewati (mode prod/aman — pakai `npm run db:seed:dev` untuk data contoh).');
+		}
+
+		console.log('Selesai.');
+	} finally {
+		await client.end();
+	}
 }
 
-async function main() {
-	console.log('== Seed Beresin Aja ==');
-	const configCreated = await seedConfig();
-	console.log(`Config: ${CONFIG_KEYS.length} key (${configCreated} baru, ${CONFIG_KEYS.length - configCreated} sudah ada).`);
-	await seedAdmin();
-	await seedVouchers();
-	console.log('Selesai.');
-}
+const isMain =
+	Boolean(process.argv[1]) &&
+	import.meta.url === pathToFileURL(process.argv[1] as string).href;
 
-main()
-	.catch((err) => {
-		console.error('Seed gagal:', err);
+if (isMain) {
+	seedDatabase({ dev: process.argv.includes('--dev') }).catch((err) => {
+		console.error('Seed gagal:', err instanceof Error ? err.message : err);
 		process.exitCode = 1;
-	})
-	.finally(() => {
-		void client.end();
 	});
+}

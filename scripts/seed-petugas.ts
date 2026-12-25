@@ -7,6 +7,8 @@
  *
  * Jalankan: `npm run db:seed:petugas` (idempoten), atau `npm run db:seed:petugas -- --reset`
  * untuk menghapus fixture [DEMO] lalu membuat ulang.
+ * Guard: hanya untuk database lokal (localhost/127.0.0.1) dan bukan NODE_ENV=production,
+ * kecuali dipaksa dengan `--force`.
  *
  * CATATAN: script ini sengaja TIDAK mengimpor modul SvelteKit ($app/env/*) — pakai process.env.
  */
@@ -16,6 +18,7 @@ import { hash } from '@node-rs/argon2';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import * as schema from '../src/lib/server/db/schema';
+import { assertLocalDatabase } from './db-guard';
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -24,7 +27,11 @@ if (!url) {
 }
 
 const RESET = process.argv.includes('--reset');
+const FORCE = process.argv.includes('--force');
 const HOUR = 60 * 60 * 1000;
+
+// Fixture dev: tolak database remote / produksi kecuali dipaksa eksplisit.
+assertLocalDatabase('db:seed:petugas', { force: FORCE });
 
 const client = postgres(url, { max: 1, prepare: false });
 const db = drizzle({ client, schema });

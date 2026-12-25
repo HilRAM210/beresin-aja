@@ -36,7 +36,8 @@ cp .env.example .env
 
 # 3. Siapkan database (buat DB dulu, mis. `createdb laporsampah` untuk lokal)
 npm run db:migrate     # terapkan migrasi (folder drizzle/)
-npm run db:seed        # seed config, akun admin pertama, voucher contoh (idempoten)
+npm run db:seed:dev    # development: config + 1 admin + voucher contoh + fixture petugas [DEMO]
+# (produksi: cukup `npm run db:seed` → config + 1 admin saja, tanpa data contoh)
 
 # 4. Jalankan dev server
 npm run dev            # → http://localhost:5173
@@ -53,7 +54,7 @@ npm run dev            # → http://localhost:5173
 | `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | ✅ sejak unggah foto | Cloudflare R2 (bucket privat, baca via presigned URL). |
 | `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | Opsional | Estimasi bracket sampah (OpenAI-compatible vision). Bila kosong, estimasi AI dilewati dan laporan tetap dibuat. |
 | `CRON_SECRET` | Fase 7 | Proteksi endpoint `/api/jobs/[job]` |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Opsional | Akun admin pertama untuk `npm run db:seed` |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | ✅ untuk `db:seed` | Akun admin pertama yang dibuat saat seed (wajib diisi, min. 8 karakter; tidak ada password default) |
 | `ORIGIN` | ✅ untuk build/tunnel | Origin publik tetap (mis. `https://domain-tunnel-kamu`) — dipakai CSRF form action & redirect OAuth. Wajib sama dengan URL yang dibuka browser. |
 | `PORT` | Opsional | Port server `node build` (default adapter-node 4173; di contoh ini 5500). |
 | `BODY_SIZE_LIMIT` | ✅ untuk upload foto | Batas ukuran body request adapter-node (default **512K** — foto HP bisa kena 413; isi `32M` untuk 5 foto × 5 MB). |
@@ -96,10 +97,10 @@ Catatan penting:
 
 | Role | Email | Password |
 | --- | --- | --- |
-| Admin | `admin@beresinaja.local` | `admin12345` *(default `db:seed`; atau `ADMIN_EMAIL`/`ADMIN_PASSWORD` bila di-set di `.env`)* |
-| Petugas (fixture) | `petugas.demo@beresinaja.local` | `petugas123` *(dari `db:seed:petugas`)* |
+| Admin | sesuai `ADMIN_EMAIL` di `.env` | sesuai `ADMIN_PASSWORD` di `.env` *(wajib diisi untuk `db:seed` / `db:seed:dev`; tidak ada default)* |
+| Petugas (fixture dev) | `petugas.demo@beresinaja.local` | `petugas123` *(hanya dari `db:seed:dev` / `db:seed:petugas`)* |
 
-Ganti password sebelum dipakai di luar development. Fixture dev petugas (`npm run db:seed:petugas`) membuat 9 laporan contoh `[DEMO]` di berbagai status + foto contoh di R2; jalankan `npm run db:seed:petugas -- --reset` untuk membuat ulang. Akun `pelapor.demo@beresinaja.local` dan `pembersih.demo@beresinaja.local` dari fixture yang sama dibuat tanpa password — hanya sebagai pemilik data demo, jadi tidak bisa login email/password.
+Ganti password admin sebelum dipakai di luar development. Fixture dev petugas (`npm run db:seed:petugas` atau `npm run db:seed:dev`) membuat 9 laporan contoh `[DEMO]` di berbagai status + foto contoh di R2; jalankan `npm run db:seed:petugas -- --reset` untuk membuat ulang. Akun `pelapor.demo@beresinaja.local` dan `pembersih.demo@beresinaja.local` dari fixture yang sama dibuat tanpa password — hanya sebagai pemilik data demo, jadi tidak bisa login email/password.
 
 ## Script yang Tersedia
 
@@ -114,8 +115,22 @@ Ganti password sebelum dipakai di luar development. Fixture dev petugas (`npm ru
 | `npm run db:generate` | Generate migrasi dari perubahan `src/lib/server/db/schema.ts` |
 | `npm run db:migrate` | Terapkan migrasi ke database |
 | `npm run db:push` | Push skema langsung (eksperimen lokal, tanpa file migrasi) |
-| `npm run db:seed` | Seed idempoten: config `app_config`, akun admin, voucher contoh |
-| `npm run db:seed:petugas` | Fixture dev petugas: 9 laporan `[DEMO]` semua status + foto contoh R2 (tambah `-- --reset` untuk buat ulang) |
+| `npm run db:seed` | Seed **prod-safe** & idempoten: config `app_config` + **1 akun admin** (`ADMIN_EMAIL`/`ADMIN_PASSWORD` wajib diisi). Tanpa voucher/data contoh. |
+| `npm run db:seed:dev` | Seed **development**: seed prod-safe + 3 voucher contoh + fixture laporan petugas `[DEMO]` |
+| `npm run db:seed:petugas` | Fixture dev petugas: 9 laporan `[DEMO]` semua status + foto contoh R2 (tambah `-- --reset` untuk buat ulang; hanya DB lokal) |
+| `npm run db:fresh` | **Hapus semua schema** → migrasi dari nol → `db:seed`. Butuh konfirmasi (atau `-- --yes`); tolak DB remote kecuali `-- --force`; tolak `NODE_ENV=production` |
+| `npm run db:fresh:dev` | Seperti `db:fresh` + seed dev (voucher contoh + fixture petugas). Contoh: `npm run db:fresh:dev -- --yes` |
+
+### Database: development vs produksi
+
+| Kebutuhan | Perintah | Isi database |
+| --- | --- | --- |
+| Setup awal dev / reset total dev | `npm run db:fresh:dev -- --yes` | Config default, 1 admin dari `.env`, 3 voucher contoh, fixture `[DEMO]` |
+| Seed dev tanpa hapus data | `npm run db:seed:dev` | Sama seperti di atas (idempoten, skip yang sudah ada) |
+| Setup awal produksi | `npm run db:migrate && npm run db:seed` | Config default + **1 akun admin** dari `ADMIN_EMAIL`/`ADMIN_PASSWORD` saja |
+| Seed ulang config produksi | `npm run db:seed` | Idempoten; tidak menimpa config yang sudah ada, tidak membuat voucher/data contoh |
+
+> `db:fresh` / `db:fresh:dev` bersifat **destruktif** (semua tabel & data dihapus). Script menolak berjalan bila `DATABASE_URL` bukan localhost/127.0.0.1 (kecuali `-- --force`) atau `NODE_ENV=production`. Seed prod tidak lagi punya password default — `ADMIN_EMAIL` dan `ADMIN_PASSWORD` wajib diisi di `.env`.
 
 ## Struktur Singkat
 
