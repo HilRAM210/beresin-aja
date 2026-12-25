@@ -1,4 +1,5 @@
 import { fail } from '@sveltejs/kit';
+import { actionLimitMessage, limitAction } from '#lib/server/auth/rate-limit';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '#lib/server/db/index';
 import { autoVerifyAudits, pointLedger, reportPhotos, reports, users, verifications } from '#lib/server/db/schema';
@@ -88,6 +89,8 @@ export const load: PageServerLoad = async () => {
 export const actions: Actions = {
 	decide: async ({ request }) => {
 		const actor = requireRole('admin');
+		const rateGate = limitAction('admin-sampling', actor.id, 60, 60000);
+		if (!rateGate.allowed) return fail(429, { message: actionLimitMessage(rateGate.retryAfterSec) });
 		const form = await request.formData();
 		const reportId = Number(form.get('reportId'));
 		const decision = clean(form.get('decision')) as 'approved' | 'manipulated';

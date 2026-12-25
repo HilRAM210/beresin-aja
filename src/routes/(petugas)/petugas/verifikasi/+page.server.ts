@@ -1,4 +1,5 @@
 import { fail } from '@sveltejs/kit';
+import { actionLimitMessage, limitAction } from '#lib/server/auth/rate-limit';
 import { requireRole } from '#lib/server/auth/guards';
 import { isDomainError } from '#lib/server/errors';
 import { getReportDetail, listVerificationQueue } from '#lib/server/services/reports/queries';
@@ -33,6 +34,8 @@ export const load: PageServerLoad = async ({ url }) => {
 export const actions: Actions = {
 	verify: async ({ request }) => {
 		const actor = requireRole('petugas');
+		const rateGate = limitAction('petugas-verify', actor.id, 60, 60000);
+		if (!rateGate.allowed) return fail(429, { message: actionLimitMessage(rateGate.retryAfterSec) });
 		const form = await request.formData();
 		const reportId = Number(form.get('reportId'));
 		const result = clean(form.get('result'));

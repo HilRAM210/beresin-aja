@@ -1,4 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { actionLimitMessage, limitAction } from '#lib/server/auth/rate-limit';
 import { count, desc, eq, sql } from 'drizzle-orm';
 import { db } from '#lib/server/db/index';
 import { reports, users, verifications } from '#lib/server/db/schema';
@@ -61,6 +62,8 @@ export const load: PageServerLoad = async ({ url }) => {
 export const actions: Actions = {
 	create: async ({ request }) => {
 		const actor = requireRole('admin');
+		const rateGate = limitAction('admin-petugas-create', actor.id, 10, 600000);
+		if (!rateGate.allowed) return fail(429, { message: actionLimitMessage(rateGate.retryAfterSec) });
 		const form = await request.formData();
 		const name = clean(form.get('name'));
 		const email = clean(form.get('email')).toLowerCase();

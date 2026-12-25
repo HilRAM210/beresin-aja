@@ -1,4 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
+import { actionLimitMessage, limitAction } from '#lib/server/auth/rate-limit';
 import { and, desc, eq } from 'drizzle-orm';
 import { db } from '#lib/server/db/index';
 import { pointLedger, reportPhotos, reports, users, verifications } from '#lib/server/db/schema';
@@ -69,6 +70,8 @@ function canOverride(from: ReportStatus, to: ReportStatus): boolean {
 export const actions: Actions = {
 	overrideStatus: async ({ request }) => {
 		const actor = requireRole('admin');
+		const rateGate = limitAction('admin-laporan-status', actor.id, 30, 60000);
+		if (!rateGate.allowed) return fail(429, { message: actionLimitMessage(rateGate.retryAfterSec) });
 		const form = await request.formData();
 		const reportId = Number(form.get('reportId'));
 		const nextStatus = clean(form.get('status')) as ReportStatus;
@@ -112,6 +115,8 @@ export const actions: Actions = {
 
 	overrideRelation: async ({ request }) => {
 		const actor = requireRole('admin');
+		const rateGate = limitAction('admin-laporan-relasi', actor.id, 30, 60000);
+		if (!rateGate.allowed) return fail(429, { message: actionLimitMessage(rateGate.retryAfterSec) });
 		const form = await request.formData();
 		const reportId = Number(form.get('reportId'));
 		const relationType = clean(form.get('relationType'));
@@ -155,6 +160,8 @@ export const actions: Actions = {
 
 	takedownPhoto: async ({ request }) => {
 		const actor = requireRole('admin');
+		const rateGate = limitAction('admin-laporan-takedown', actor.id, 30, 60000);
+		if (!rateGate.allowed) return fail(429, { message: actionLimitMessage(rateGate.retryAfterSec) });
 		const form = await request.formData();
 		const photoId = Number(form.get('photoId'));
 		const reportId = Number(form.get('reportId'));

@@ -1,4 +1,5 @@
 import { fail } from '@sveltejs/kit';
+import { actionLimitMessage, limitAction } from '#lib/server/auth/rate-limit';
 import { requireRole } from '#lib/server/auth/guards';
 import { DomainError, isDomainError } from '#lib/server/errors';
 import { getReportDetail, listTriageQueue } from '#lib/server/services/reports/queries';
@@ -40,6 +41,8 @@ function failFromError(err: unknown) {
 export const actions: Actions = {
 	valid: async ({ request }) => {
 		const actor = requireRole('petugas');
+		const rateGate = limitAction('petugas-triage-valid', actor.id, 60, 60000);
+		if (!rateGate.allowed) return fail(429, { message: actionLimitMessage(rateGate.retryAfterSec) });
 		const form = await request.formData();
 		const reportId = Number(form.get('reportId'));
 		const bracketRaw = clean(form.get('bracketManual'));
@@ -63,6 +66,8 @@ export const actions: Actions = {
 
 	invalid: async ({ request }) => {
 		const actor = requireRole('petugas');
+		const rateGate = limitAction('petugas-triage-invalid', actor.id, 60, 60000);
+		if (!rateGate.allowed) return fail(429, { message: actionLimitMessage(rateGate.retryAfterSec) });
 		const form = await request.formData();
 		const reportId = Number(form.get('reportId'));
 		const reason = clean(form.get('reason'));
@@ -79,6 +84,8 @@ export const actions: Actions = {
 
 	setBracket: async ({ request }) => {
 		const actor = requireRole('petugas');
+		const rateGate = limitAction('petugas-triage-bracket', actor.id, 60, 60000);
+		if (!rateGate.allowed) return fail(429, { message: actionLimitMessage(rateGate.retryAfterSec) });
 		const form = await request.formData();
 		const reportId = Number(form.get('reportId'));
 		const bracket = clean(form.get('bracketManual'));

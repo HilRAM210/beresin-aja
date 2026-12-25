@@ -1,4 +1,5 @@
 import { fail } from '@sveltejs/kit';
+import { actionLimitMessage, limitAction } from '#lib/server/auth/rate-limit';
 import { requireUser } from '#lib/server/auth/guards';
 import { isDomainError } from '#lib/server/errors';
 import { getUserSummary, listUserLedger } from '#lib/server/services/reports/user';
@@ -42,6 +43,8 @@ export const load: PageServerLoad = async () => {
 export const actions: Actions = {
 	name: async ({ request }) => {
 		const user = requireUser();
+		const rateGate = limitAction('profil-nama', user.id, 10, 600000);
+		if (!rateGate.allowed) return fail(429, { message: actionLimitMessage(rateGate.retryAfterSec) });
 		const form = await request.formData();
 		try {
 			const name = await updateProfileName(user.id, clean(form.get('name')));
@@ -53,6 +56,8 @@ export const actions: Actions = {
 	},
 	password: async ({ request }) => {
 		const user = requireUser();
+		const rateGate = limitAction('profil-password', user.id, 5, 900000);
+		if (!rateGate.allowed) return fail(429, { message: actionLimitMessage(rateGate.retryAfterSec) });
 		const form = await request.formData();
 		const next = clean(form.get('newPassword'));
 		if (next !== clean(form.get('confirmPassword'))) {

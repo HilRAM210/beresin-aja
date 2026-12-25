@@ -42,3 +42,23 @@ export function hit(key: string, max: number, windowMs: number): RateLimitResult
 export function reset(key: string): void {
 	buckets.delete(key);
 }
+
+/**
+ * Rate-limit untuk form action mutasi (per aktor + scope aksi).
+ * Default 60 aksi / menit — longgar untuk pemakaian normal, menahan spam/script.
+ */
+export function limitAction(
+	scope: string,
+	actorId: number | string,
+	max = 60,
+	windowMs = 60_000
+): RateLimitResult {
+	return hit(`action:${scope}:${actorId}`, max, windowMs);
+}
+
+/** Pesan 429 yang konsisten untuk form action. */
+export function actionLimitMessage(retryAfterSec: number): string {
+	const wait =
+		retryAfterSec >= 60 ? `${Math.ceil(retryAfterSec / 60)} menit` : `${retryAfterSec} detik`;
+	return `Terlalu banyak aksi. Coba lagi dalam ${wait}.`;
+}

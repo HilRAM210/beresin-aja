@@ -1,4 +1,5 @@
 import { fail } from '@sveltejs/kit';
+import { actionLimitMessage, limitAction } from '#lib/server/auth/rate-limit';
 import { requireRole } from '#lib/server/auth/guards';
 import { getAllConfig, setConfig } from '#lib/server/services/config';
 import { CONFIG_KEYS, configDefinitions, type ConfigKey } from '#lib/server/services/config-schema';
@@ -169,6 +170,8 @@ export const load: PageServerLoad = async () => {
 export const actions: Actions = {
 	save: async ({ request }) => {
 		const user = requireRole('admin');
+		const rateGate = limitAction('admin-konfigurasi', user.id, 30, 60000);
+		if (!rateGate.allowed) return fail(429, { message: actionLimitMessage(rateGate.retryAfterSec) });
 		const form = await request.formData();
 		const groupKeys = form.getAll('keys').map(String) as ConfigKey[];
 		const keys = groupKeys.filter((k): k is ConfigKey => (CONFIG_KEYS as string[]).includes(k));

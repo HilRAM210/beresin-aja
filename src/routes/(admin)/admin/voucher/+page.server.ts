@@ -1,4 +1,5 @@
 import { fail } from '@sveltejs/kit';
+import { actionLimitMessage, limitAction } from '#lib/server/auth/rate-limit';
 import { count, desc, eq } from 'drizzle-orm';
 import { db } from '#lib/server/db/index';
 import { redemptions, voucherCodes, vouchers } from '#lib/server/db/schema';
@@ -35,6 +36,8 @@ export const load: PageServerLoad = async () => {
 export const actions: Actions = {
 	createVoucher: async ({ request }) => {
 		const actor = requireRole('admin');
+		const rateGate = limitAction('admin-voucher-create', actor.id, 30, 60000);
+		if (!rateGate.allowed) return fail(429, { message: actionLimitMessage(rateGate.retryAfterSec) });
 		const form = await request.formData();
 		const name = clean(form.get('name'));
 		const kind = clean(form.get('kind'));
@@ -51,6 +54,8 @@ export const actions: Actions = {
 
 	toggleVoucher: async ({ request }) => {
 		const actor = requireRole('admin');
+		const rateGate = limitAction('admin-voucher-toggle', actor.id, 60, 60000);
+		if (!rateGate.allowed) return fail(429, { message: actionLimitMessage(rateGate.retryAfterSec) });
 		const form = await request.formData();
 		const id = Number(form.get('id'));
 		const [before] = await db.select().from(vouchers).where(eq(vouchers.id, id)).limit(1);
@@ -64,6 +69,8 @@ export const actions: Actions = {
 
 	updateVoucher: async ({ request }) => {
 		const actor = requireRole('admin');
+		const rateGate = limitAction('admin-voucher-update', actor.id, 30, 60000);
+		if (!rateGate.allowed) return fail(429, { message: actionLimitMessage(rateGate.retryAfterSec) });
 		const form = await request.formData();
 		const id = Number(form.get('id'));
 		const name = clean(form.get('name'));
@@ -94,6 +101,8 @@ export const actions: Actions = {
 
 	deleteVoucher: async ({ request }) => {
 		const actor = requireRole('admin');
+		const rateGate = limitAction('admin-voucher-delete', actor.id, 20, 60000);
+		if (!rateGate.allowed) return fail(429, { message: actionLimitMessage(rateGate.retryAfterSec) });
 		const form = await request.formData();
 		const id = Number(form.get('id'));
 		if (!id) return fail(400, { message: 'Voucher wajib dipilih.' });
@@ -129,6 +138,8 @@ export const actions: Actions = {
 
 	addCodes: async ({ request }) => {
 		const actor = requireRole('admin');
+		const rateGate = limitAction('admin-voucher-codes', actor.id, 20, 60000);
+		if (!rateGate.allowed) return fail(429, { message: actionLimitMessage(rateGate.retryAfterSec) });
 		const form = await request.formData();
 		const voucherId = Number(form.get('voucherId'));
 		const raw = clean(form.get('codes'));

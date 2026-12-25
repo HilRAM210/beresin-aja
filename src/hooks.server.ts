@@ -21,7 +21,16 @@ export const handle: Handle = async ({ event, resolve }) => {
 			event.cookies.delete(SESSION_COOKIE, { path: '/' });
 		}
 	}
-	return resolve(event);
+	const response = await resolve(event);
+	// Header keamanan dasar (Fase 8). CSP penuh belum dipasang: Google Maps & style inline.
+	response.headers.set('X-Content-Type-Options', 'nosniff');
+	response.headers.set('X-Frame-Options', 'SAMEORIGIN');
+	response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+	response.headers.set('Permissions-Policy', 'camera=(self), geolocation=(self), microphone=()');
+	if (event.url.protocol === 'https:') {
+		response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+	}
+	return response;
 };
 
 /** Dijalankan sekali saat server start (SvelteKit 3 `init` hook). */

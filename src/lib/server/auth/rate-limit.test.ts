@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hit, reset } from './rate-limit';
+import { actionLimitMessage, hit, limitAction, reset } from './rate-limit';
 
 describe('rate-limit in-memory', () => {
 	it('mengizinkan sampai max lalu memblokir', () => {
@@ -27,5 +27,27 @@ describe('rate-limit in-memory', () => {
 		expect(hit('test:d', 1, 60_000).allowed).toBe(true);
 		reset('test:c');
 		reset('test:d');
+	});
+});
+
+describe('limitAction (guard form action)', () => {
+	it('membatasi per scope + aktor', () => {
+		const id = 900001;
+		expect(limitAction('uji-a', id, 2, 60_000).allowed).toBe(true);
+		expect(limitAction('uji-a', id, 2, 60_000).allowed).toBe(true);
+		const blocked = limitAction('uji-a', id, 2, 60_000);
+		expect(blocked.allowed).toBe(false);
+		expect(blocked.retryAfterSec).toBeGreaterThan(0);
+		// scope lain untuk aktor yang sama tetap boleh
+		expect(limitAction('uji-b', id, 2, 60_000).allowed).toBe(true);
+		reset(`action:uji-a:${id}`);
+		reset(`action:uji-b:${id}`);
+		expect(limitAction('uji-a', id, 2, 60_000).allowed).toBe(true);
+		reset(`action:uji-a:${id}`);
+	});
+
+	it('pesan 429 memakai satuan yang ramah', () => {
+		expect(actionLimitMessage(30)).toContain('30 detik');
+		expect(actionLimitMessage(600)).toContain('10 menit');
 	});
 });
