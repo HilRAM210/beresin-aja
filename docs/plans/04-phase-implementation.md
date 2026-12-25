@@ -4,7 +4,7 @@ Dokumen pelaksanaan tunggal: dipecah per role, berurutan jelas, dengan checklist
 Dokumen pendukung (detail fitur per role): `00-overview.md`, `01-role-user.md`, `02-role-petugas.md`, `03-role-admin.md`.
 
 
-> 📌 **Update 25 Des 2026** — Fase 0–7 **SELESAI**: user flow (lapor, klaim, upload before/after, verifikasi, poin, voucher) + petugas (triage, triage bracket manual, upload before/after di Tugas Saya, verifikasi, self-verify) + admin + cron/auto-verify/sampling/hotspot export. Bukti: `svelte-check` 0 error, 90 unit test lulus, build sukses, E2E user↔petugas jalan, job cron diuji via `/api/jobs/all` & graceful shutdown bersih. Fase 8: PWA selesai; sisa security pass final, uji privasi/takedown, QA KPI pilot & checklist device.
+> 📌 **Update 25 Des 2026** — Fase 0–7 **SELESAI**: user flow (lapor, klaim, upload before/after, verifikasi, poin, voucher) + petugas (triage, triage bracket manual, upload before/after di Tugas Saya, verifikasi, self-verify) + admin + cron/auto-verify/sampling/hotspot export. Bukti: `svelte-check` 0 error, 90 unit test lulus, build sukses, E2E user↔petugas jalan, job cron diuji via `/api/jobs/all` & graceful shutdown bersih. Fase 8 (25 Des 2026): PWA + favicon daun + security pass (rate-limit semua mutasi, security headers, EXIF terbuang via canvas) + privasi/takedown teruji selesai; check 0 error, 107 test lulus, build hijau. Sisa QA manual: test case prioritas per role, KPI pilot, smoke device nyata.
 
 ## Cara Pakai
 
@@ -250,12 +250,12 @@ Sumber: `00-overview` §1.4, §9.5–§9.7; `03-role-admin` §6, §8–§9.
 
 # Fase 8 — PWA, Hardening & QA Rilis (Lintas Role)
 
-- [x] **[FE]** PWA: manifest + service worker shell caching; ikon; theme color brand.
-- [ ] **[BE]** Security pass: rate-limit semua endpoint mutasi, validasi upload server, presigned URL berexpiry, buang EXIF tak relevan sebelum tampil publik, GPS verifikator tidak ditampilkan presisi.
-- [ ] **[BE]** Privacy: jalur takedown foto (sudah Fase 6) diuji; kebijakan tampilan foto semi-publik.
-- [ ] **[TEST]** Jalankan semua test case prioritas: `01-role-user` §10 (10 case), `02-role-petugas` §9 (9 case), `03-role-admin` §13 (10 case).
-- [ ] **[TEST]** QA lintasan KPI PRD §1 (6 KPI) pada data pilot.
-- [ ] **[TEST]** `npm run check` + `npm run build` hijau; smoke test di device nyata (GPS, kamera in-app, Google OAuth, Maps viewport Banten).
+- [x] **[FE]** PWA: manifest + service worker shell caching; ikon; theme color brand. Favicon `favicon.svg` (daun putih di kotak hijau brand) + `favicon.ico` (16/32/48) + fallback PNG; `robots.txt` menutup `/admin`, `/petugas`, `/api`.
+- [x] **[BE]** Security pass: rate-limit semua endpoint mutasi (`limitAction` per aktor di seluruh form action profil/admin/petugas + hit lama di auth/lapor/klaim/verifikasi/redeem/upload); validasi upload server (magic byte + ukuran + jumlah + `fromCamera`); presigned URL berexpiry 1 jam; EXIF terbuang via re-encode canvas `CameraCapture` (JPEG 0.85, tanpa metadata); GPS verifikator hanya disimpan di `verifications`, tidak ditampilkan; security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS saat HTTPS).
+- [x] **[BE]** Privacy: jalur takedown foto (Fase 6) teruji — `signReportPhotos` menyembunyikan foto `isHidden` secara default (unit test `photo.test.ts`), admin detail tetap `includeHidden: true`, auto-verify menolak foto tersembunyi; bucket R2 privat + presigned GET.
+- [ ] **[TEST]** Jalankan semua test case prioritas: `01-role-user` §10 (10 case), `02-role-petugas` §9 (9 case), `03-role-admin` §13 (10 case). *(QA manual — belum)*
+- [ ] **[TEST]** QA lintasan KPI PRD §1 (6 KPI) pada data pilot. *(QA manual — belum)*
+- [ ] **[TEST]** `npm run check` + `npm run build` hijau; smoke test di device nyata (GPS, kamera in-app, Google OAuth, Maps viewport Banten). *(check 0 error, 16 file/107 test lulus, build hijau; smoke device nyata belum)*
 
 **Gate Fase 8 = Rilis MVP.** Setelah itu menyusul v1.1 (offline queue upload, notifikasi, grouping duplikat penuh, kalibrasi AI, statistik lanjutan) sesuai `00-overview` §12.
 
@@ -273,6 +273,6 @@ Sumber: `00-overview` §1.4, §9.5–§9.7; `03-role-admin` §6, §8–§9.
 | 5 | Verifikasi petugas + self-verify | Petugas | 4 | [x] ✅ |
 | 6 | Panel admin lengkap + config + audit | Admin | 3 (ideal 5) | [x] ✅ |
 | 7 | Overdue, auto-verify, sampling, hotspot, voucher | lintas role | 5 + 6 | [x] ✅ |
-| 8 | PWA, hardening, QA rilis | lintas role | 7 | ⏳ PWA selesai; QA/security pass sisa |
+| 8 | PWA, hardening, QA rilis | lintas role | 7 | ⏳ PWA + security + privacy selesai; sisa QA manual (test case, KPI pilot, device) |
 
 Checklist per fase dicentang di bagian masing-masing di atas; tabel ini hanya ringkasan status fase.
