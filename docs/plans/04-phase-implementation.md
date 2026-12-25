@@ -3,6 +3,9 @@
 Dokumen pelaksanaan tunggal: dipecah per role, berurutan jelas, dengan checklist untuk tracking.
 Dokumen pendukung (detail fitur per role): `00-overview.md`, `01-role-user.md`, `02-role-petugas.md`, `03-role-admin.md`.
 
+
+> 📌 **Update 25 Des 2026** — Fase 0–7 **SELESAI**: user flow (lapor, klaim, upload before/after, verifikasi, poin, voucher) + petugas (triage, triage bracket manual, upload before/after di Tugas Saya, verifikasi, self-verify) + admin + cron/auto-verify/sampling/hotspot export. Bukti: `svelte-check` 0 error, 90 unit test lulus, build sukses, E2E user↔petugas jalan, job cron diuji via `/api/jobs/all` & graceful shutdown bersih. Fase 8: PWA selesai; sisa security pass final, uji privasi/takedown, QA KPI pilot & checklist device.
+
 ## Cara Pakai
 
 - Kerjakan **sesuai nomor fase**; fase berikutnya tidak boleh dimulai sebelum **Gate** fase sebelumnya lolos.
@@ -136,16 +139,16 @@ Sumber: `01-role-user.md` §2.1, `00-overview` §8, §10.
 
 Sumber: `01-role-user.md` §3–§5, `00-overview` §9.1.
 
-- [ ] **[DB]** *(sudah di Fase 0)* kolom `reports` + `report_photos` dipakai penuh; `needs_manual_bracket` + flag duplicate/recurrence.
-- [ ] **[BE]** `POST` buat laporan: validasi form → gate Banten (point-in-polygon) → cek semua foto ≤ `photo_radius_m` → upload R2 → insert report + photos → deteksi duplicate (radius 30 m + window 24 jam) & recurrence → insert ledger pelapor `pending` (`point_reporter`) → panggil AI async.
-- [ ] **[BE]** EXIF GPS via `exifr` sebagai cross-check (disimpan `exif_lat/lng`, ditampilkan di triage Fase 3).
-- [ ] **[BE]** Integrasi AI vision: `POST {AI_BASE_URL}/chat/completions`, JSON `{bracket, confidence, estimatedKgRange, debrisTypes}`, timeout + retry 1×, gagal → `needs_manual_bracket` (tidak memblokir).
-- [ ] **[BE]** API list/map: laporan terdekat (sort jarak dari posisi user), filter radius & status, tandai `CLAIMED` "Sudah di-claim, cari yang lain".
-- [ ] **[FE]** `/laporan/buat`: stepper Foto → Lokasi (map + geser pin ≤100 m + GPS) → Detail → Estimasi AI (termasuk state `needs_manual_bracket`), modal "Laporan terkirim".
-- [ ] **[FE]** `/laporan`: tab segmented Peta (Google Maps, pin warna status) + Daftar (kartu: foto, judul, jarak, status, bracket AI).
-- [ ] **[FE]** `/` Beranda: sapaan, ringkasan poin (available+pending), quick stats, map preview "Laporan di sekitarmu", CTA promo.
-- [ ] **[FE]** `/laporan/[id]`: layout detail prototype (status, foto, deskripsi, lokasi & radius, timeline, before/after) + aksi per status (tombol claim baru di Fase 3, verifikasi di Fase 5).
-- [ ] **[TEST]** Unit: deteksi duplicate/recurrence, validasi radius, gate Banten. Manual: lapor di luar Banten ditolak; 1 foto jauh → seluruh validasi gagal.
+- [x] **[DB]** *(sudah di Fase 0)* kolom `reports` + `report_photos` dipakai penuh; `needs_manual_bracket` + flag duplicate/recurrence.
+- [x] **[BE]** `POST` buat laporan: validasi form → gate Banten (point-in-polygon) → cek semua foto ≤ `photo_radius_m` → upload R2 → insert report + photos → deteksi duplicate (radius 30 m + window 24 jam) & recurrence → insert ledger pelapor `pending` (`point_reporter`) → panggil AI async.
+- [x] **[BE]** EXIF GPS via `exifr` sebagai cross-check (disimpan `exif_lat/lng`, ditampilkan di triage Fase 3).
+- [x] **[BE]** Integrasi AI vision: `POST {AI_BASE_URL}/chat/completions`, JSON `{bracket, confidence, estimatedKgRange, debrisTypes}`, timeout + retry 1×, gagal → `needs_manual_bracket` (tidak memblokir).
+- [x] **[BE]** API list/map: laporan terdekat (sort jarak dari posisi user), filter radius & status, tandai `CLAIMED` "Sudah di-claim, cari yang lain".
+- [x] **[FE]** `/laporan/buat`: stepper Foto → Lokasi (map + geser pin ≤100 m + GPS) → Detail → Estimasi AI (termasuk state `needs_manual_bracket`), modal "Laporan terkirim".
+- [x] **[FE]** `/laporan`: tab segmented Peta (Google Maps, pin warna status) + Daftar (kartu: foto, judul, jarak, status, bracket AI).
+- [x] **[FE]** `/` Beranda: sapaan, ringkasan poin (available+pending), quick stats, map preview "Laporan di sekitarmu", CTA promo.
+- [x] **[FE]** `/laporan/[id]`: layout detail prototype (status, foto, deskripsi, lokasi & radius, timeline, before/after) + aksi per status (tombol claim baru di Fase 3, verifikasi di Fase 5).
+- [x] **[TEST]** Unit: deteksi duplicate/recurrence, validasi radius, gate Banten. Manual: lapor di luar Banten ditolak; 1 foto jauh → seluruh validasi gagal.
 
 **Gate Fase 2:** user bisa lapor multifoto dengan GPS; laporan muncul di map/list terurut terdekat; AI bracket tampil (atau `needs_manual_bracket`); poin pelapor `pending` tercatat.
 
@@ -155,16 +158,16 @@ Sumber: `01-role-user.md` §3–§5, `00-overview` §9.1.
 
 Sumber: `02-role-petugas.md` §2–§3, §5 (bagian claim), `01-role-user.md` §6.
 
-- [ ] **[BE]** Triage: `VALID`/`INVALID` (alasan wajib) — hanya `petugas|admin`; `triaged_by/at`, `sla_deadline`; `INVALID` → ledger pelapor `revoked`, reputasi −10, audit log `INVALID_REPORT`.
-- [ ] **[BE]** Input bracket manual saat `needs_manual_bracket` (jadi `bracket_ai` pengganti).
-- [ ] **[BE]** Claim: conditional update `valid → claimed` (race aman), `claimed_expires_at = +24 jam`; tolak klaim laporan sendiri (pelapor); tolak duplikat non-utama.
-- [ ] **[JOB]** Fungsi expiry claim (`claimed_expires_at` lewat → kembali `VALID`) — dieksekusi rutin mulai Fase 7, bisa dipanggil manual dulu.
-- [ ] **[FE]** `/petugas` Dashboard: stat cards (triage, verifikasi, overdue — tampil 0 dulu), peta wilayah, antrian triage terbaru, prioritas hari ini.
-- [ ] **[FE]** `/petugas/triage`: tabel + filter SLA (urgent "Lewat SLA" paling atas), modal detail (foto, EXIF vs GPS, deteksi duplicate, isi bracket manual), aksi VALID/INVALID.
-- [ ] **[FE]** `/petugas/peta` + `/petugas/riwayat` (jejak audit milik sendiri).
-- [ ] **[FE]** Sisi user: tombol "Klaim & Bersihkan" + modal konfirmasi di `/laporan/[id]`, badge "Sudah di-claim", hitung mundur claim di "Tugas saya" profil.
-- [ ] **[FE]** `/petugas/tugas`: tabel claim petugas (before/after menyusul Fase 5) + "Panduan Cepat" versi PRD (self-verify petugas diperbolehkan).
-- [ ] **[TEST]** Race test: 2 user klaim bersamaan → 1 kalah; claim lewat 24 jam → `VALID` lagi; `INVALID` → poin `revoked` + reputasi turun + audit log.
+- [x] **[BE]** Triage: `VALID`/`INVALID` (alasan wajib) — hanya `petugas|admin`; `triaged_by/at`, `sla_deadline`; `INVALID` → ledger pelapor `revoked`, reputasi −10, audit log `INVALID_REPORT`.
+- [x] **[BE]** Input bracket manual saat `needs_manual_bracket` (jadi `bracket_ai` pengganti).
+- [x] **[BE]** Claim: conditional update `valid → claimed` (race aman), `claimed_expires_at = +24 jam`; tolak klaim laporan sendiri (pelapor); tolak duplikat non-utama.
+- [x] **[JOB]** Fungsi expiry claim (`claimed_expires_at` lewat → kembali `VALID`) — dieksekusi rutin mulai Fase 7, bisa dipanggil manual dulu.
+- [x] **[FE]** `/petugas` Dashboard: stat cards (triage, verifikasi, overdue — tampil 0 dulu), peta wilayah, antrian triage terbaru, prioritas hari ini.
+- [x] **[FE]** `/petugas/triage`: tabel + filter SLA (urgent "Lewat SLA" paling atas), modal detail (foto, EXIF vs GPS, deteksi duplicate, isi bracket manual), aksi VALID/INVALID.
+- [x] **[FE]** `/petugas/peta` + `/petugas/riwayat` (jejak audit milik sendiri).
+- [x] **[FE]** Sisi user: tombol "Klaim & Bersihkan" + modal konfirmasi di `/laporan/[id]`, badge "Sudah di-claim", hitung mundur claim di "Tugas saya" profil.
+- [x] **[FE]** `/petugas/tugas`: tabel claim petugas (before/after menyusul Fase 5) + "Panduan Cepat" versi PRD (self-verify petugas diperbolehkan).
+- [x] **[TEST]** Race test: 2 user klaim bersamaan → 1 kalah; claim lewat 24 jam → `VALID` lagi; `INVALID` → poin `revoked` + reputasi turun + audit log.
 
 **Gate Fase 3:** laporan bisa ditriage petugas; bisa diklaim eksklusif dengan timeout; laporan ter-claim ditandai jelas di map/list.
 
@@ -174,16 +177,16 @@ Sumber: `02-role-petugas.md` §2–§3, §5 (bagian claim), `01-role-user.md` §
 
 Sumber: `01-role-user.md` §5–§8, `00-overview` §7, §9.3–§9.4.
 
-- [ ] **[BE]** Upload **before pembersih**: in-app camera (`getUserMedia`/`capture`), tolak galeri, `captured_at` server, jarak ≤ `photo_radius_m`, multifoto (≤5) → panggil AI ke-2 → `bracket_cleaner` (gagal → `needs_manual_bracket`).
-- [ ] **[BE]** Upload **after**: aturan sama; semua foto dalam radius; setelah terunggah → `CLEANED` + ledger pembersih `pending` (besaran = `bracket_cleaner` × pengali; final dikonfirmasi saat verifikasi).
-- [ ] **[BE]** Eligibility verifikator user: check-in GPS ≤ 500 m, jarak ≤ 5 km, reputasi ≥ 60, bukan pelapor/pembersih.
-- [ ] **[BE]** Verifikasi `VERIFIED_CLEAN`: insert `verifications` → status → semua ledger `pending` → `available` (pelapor, pembersih sesuai `bracket_final`, verifikator 5 poin) → reputasi pelapor +2 — satu transaksi.
-- [ ] **[BE]** Verifikasi `REJECTED_AFTER`: status kembali `VALID`, claim batal, ledger pembersih `revoked`, reputasi pembersih −5, poin pelapor tetap `pending`; riwayat penolakan tampil di timeline.
-- [ ] **[BE]** Konfirmasi **bracket final** + cap (kenaikan maks. 1 bracket di atas estimasi pelapor); wajib diisi bila `needs_manual_bracket`.
-- [ ] **[FE]** UI kamera in-app: viewfinder, capture, preview, retake; tampil GPS terkunci + jarak ke titik; tombol nonaktif bila di luar radius (pesan jelas).
-- [ ] **[FE]** Modal "Verifikasi kebersihan" (gaya prototype): foto before/after + peta, check-in otomatis, dropdown bracket final, tombol `VERIFIED_CLEAN` / `REJECTED_AFTER` + catatan; tombol nonaktif + alasan bila tak eligible.
-- [ ] **[FE]** `/profil` lengkap: poin available/pending per peran, bar reputasi, riwayat kontribusi dari `point_ledger`.
-- [ ] **[TEST]** Unit: eligibility, bracket cap, transisi ledger. Manual: galeri ditolak; verifikasi oleh pelapor/pembersih ditolak; poin cair tepat setelah `VERIFIED_CLEAN`.
+- [x] **[BE]** Upload **before pembersih**: in-app camera (`getUserMedia`/`capture`), tolak galeri, `captured_at` server, jarak ≤ `photo_radius_m`, multifoto (≤5) → panggil AI ke-2 → `bracket_cleaner` (gagal → `needs_manual_bracket`).
+- [x] **[BE]** Upload **after**: aturan sama; semua foto dalam radius; setelah terunggah → `CLEANED` + ledger pembersih `pending` (besaran = `bracket_cleaner` × pengali; final dikonfirmasi saat verifikasi).
+- [x] **[BE]** Eligibility verifikator user: check-in GPS ≤ 500 m, jarak ≤ 5 km, reputasi ≥ 60, bukan pelapor/pembersih.
+- [x] **[BE]** Verifikasi `VERIFIED_CLEAN`: insert `verifications` → status → semua ledger `pending` → `available` (pelapor, pembersih sesuai `bracket_final`, verifikator 5 poin) → reputasi pelapor +2 — satu transaksi.
+- [x] **[BE]** Verifikasi `REJECTED_AFTER`: status kembali `VALID`, claim batal, ledger pembersih `revoked`, reputasi pembersih −5, poin pelapor tetap `pending`; riwayat penolakan tampil di timeline.
+- [x] **[BE]** Konfirmasi **bracket final** + cap (kenaikan maks. 1 bracket di atas estimasi pelapor); wajib diisi bila `needs_manual_bracket`.
+- [x] **[FE]** UI kamera in-app: viewfinder, capture, preview, retake; tampil GPS terkunci + jarak ke titik; tombol nonaktif bila di luar radius (pesan jelas).
+- [x] **[FE]** Modal "Verifikasi kebersihan" (gaya prototype): foto before/after + peta, check-in otomatis, dropdown bracket final, tombol `VERIFIED_CLEAN` / `REJECTED_AFTER` + catatan; tombol nonaktif + alasan bila tak eligible.
+- [x] **[FE]** `/profil` lengkap: poin available/pending per peran, bar reputasi, riwayat kontribusi dari `point_ledger`.
+- [x] **[TEST]** Unit: eligibility, bracket cap, transisi ledger. Manual: galeri ditolak; verifikasi oleh pelapor/pembersih ditolak; poin cair tepat setelah `VERIFIED_CLEAN`.
 
 **Gate Fase 4:** alur `CLAIMED → CLEANED → VERIFIED_CLEAN` utuh ujung-ke-ujung; poin 3 peran cair sesuai aturan; `REJECTED_AFTER` mengembalikan `VALID` dengan konsekuensi benar.
 
@@ -193,11 +196,11 @@ Sumber: `01-role-user.md` §5–§8, `00-overview` §7, §9.3–§9.4.
 
 Sumber: `02-role-petugas.md` §4–§5.
 
-- [ ] **[BE]** Antrian verifikasi petugas: gabungan `CLEANED` + `OVERDUE_VERIFICATION` (overdue paling atas; flag merah + umur) + eskalasi `verification_deadline_hours` (24 jam) → antrian petugas (flag, status tetap `CLEANED`).
-- [ ] **[BE]** **Mode petugas**: petugas pembersih boleh verifikasi laporannya sendiri (bebas check-in/reputasi; tetap dilarang bila ia pelapor); ledger `cleaner` + `verifier` terpisah; `REJECTED_AFTER` atas laporannya sendiri berlaku; semua masuk audit log.
-- [ ] **[FE]** `/petugas/verifikasi`: grid kartu before vs after, sisa deadline, badge `needs_manual_bracket`, modal verifikasi (bracket final + catatan) sama dengan sisi user.
-- [ ] **[FE]** `/petugas/tugas`: tombol unggah before/after + shortcut "Verifikasi sekaligus" untuk laporan sendiri.
-- [ ] **[TEST]** Self-verify petugas sukses (ledger terpisah); petugas pelapor → ditolak; keputusan petugas muncul di audit log & riwayat.
+- [x] **[BE]** Antrian verifikasi petugas: gabungan `CLEANED` + `OVERDUE_VERIFICATION` (overdue paling atas; flag merah + umur) + eskalasi `verification_deadline_hours` (24 jam) → antrian petugas (flag, status tetap `CLEANED`).
+- [x] **[BE]** **Mode petugas**: petugas pembersih boleh verifikasi laporannya sendiri (bebas check-in/reputasi; tetap dilarang bila ia pelapor); ledger `cleaner` + `verifier` terpisah; `REJECTED_AFTER` atas laporannya sendiri berlaku; semua masuk audit log.
+- [x] **[FE]** `/petugas/verifikasi`: grid kartu before vs after, sisa deadline, badge `needs_manual_bracket`, modal verifikasi (bracket final + catatan) sama dengan sisi user.
+- [x] **[FE]** `/petugas/tugas`: tombol unggah before/after + shortcut "Verifikasi sekaligus" untuk laporan sendiri.
+- [x] **[TEST]** Self-verify petugas sukses (ledger terpisah); petugas pelapor → ditolak; keputusan petugas muncul di audit log & riwayat.
 
 **Gate Fase 5:** petugas dapat menutup laporan `CLEANED` (termasuk miliknya sendiri); tidak ada celah segregation untuk user biasa.
 
@@ -207,14 +210,14 @@ Sumber: `02-role-petugas.md` §4–§5.
 
 Sumber: `03-role-admin.md` §2–§7, §10–§11.
 
-- [ ] **[BE]** Statistik dashboard: KPI pilot (§2 file admin), tren, komposisi status, "Perlu Perhatian".
-- [ ] **[BE]** Manajemen laporan: filter 9 status + flag, detail lengkap, **override status** (alasan wajib + audit), **override relasi duplicate/recurrence** (konsekuensi poin ditampilkan), takedown foto (privasi).
-- [ ] **[BE]** Pengguna: daftar + detail (riwayat, ledger, verifikasi, redemptions), **blokir/buka blokir** (alasan + audit), penyesuaian manual reputasi (audit).
-- [ ] **[BE]** CRUD petugas + manajemen akun admin lain (minimal 1 admin aktif, tidak bisa nonaktifkan diri sendiri terakhir).
-- [ ] **[BE]** CRUD `app_config` (validasi tipe/rentang) + `UPDATE_CONFIG` before/after ke audit log; termasuk `auto_verify_enabled`.
-- [ ] **[FE]** `/admin` Dashboard: KPI cards, chart tren + komposisi (Chart.js), laporan terbaru, peta, "Perlu Perhatian".
-- [ ] **[FE]** `/admin/laporan`, `/admin/pengguna`, `/admin/petugas`, `/admin/konfigurasi` (5 panel sesuai `03-role-admin` §7), `/admin/audit` (filter + detail JSON).
-- [ ] **[TEST]** Simpan config langsung terpakai di aksi berikutnya; blokir seketika; semua aksi sensitif tercatat audit dengan before/after benar.
+- [x] **[BE]** Statistik dashboard: KPI pilot (§2 file admin), tren, komposisi status, "Perlu Perhatian".
+- [x] **[BE]** Manajemen laporan: filter 9 status + flag, detail lengkap, **override status** (alasan wajib + audit), **override relasi duplicate/recurrence** (konsekuensi poin ditampilkan), takedown foto (privasi).
+- [x] **[BE]** Pengguna: daftar + detail (riwayat, ledger, verifikasi, redemptions), **blokir/buka blokir** (alasan + audit), penyesuaian manual reputasi (audit).
+- [x] **[BE]** CRUD petugas + manajemen akun admin lain (minimal 1 admin aktif, tidak bisa nonaktifkan diri sendiri terakhir).
+- [x] **[BE]** CRUD `app_config` (validasi tipe/rentang) + `UPDATE_CONFIG` before/after ke audit log; termasuk `auto_verify_enabled`.
+- [x] **[FE]** `/admin` Dashboard: KPI cards, chart tren + komposisi (Chart.js), laporan terbaru, peta, "Perlu Perhatian".
+- [x] **[FE]** `/admin/laporan`, `/admin/pengguna`, `/admin/petugas`, `/admin/konfigurasi` (5 panel sesuai `03-role-admin` §7), `/admin/audit` (filter + detail JSON).
+- [x] **[TEST]** Simpan config langsung terpakai di aksi berikutnya; blokir seketika; semua aksi sensitif tercatat audit dengan before/after benar.
 
 **Gate Fase 6:** admin bisa mengoperasikan seluruh panel; setiap perubahan sensitif punya jejak audit.
 
@@ -224,20 +227,22 @@ Sumber: `03-role-admin.md` §2–§7, §10–§11.
 
 Sumber: `00-overview` §1.4, §9.5–§9.7; `03-role-admin` §6, §8–§9.
 
-- [ ] **[JOB]** `node-cron` (WIB) di proses `adapter-node` + endpoint fallback `/api/jobs/[job]?token=CRON_SECRET`:
+- [x] **[JOB]** `node-cron` (WIB) di proses `adapter-node` + endpoint fallback `/api/jobs/[job]?token=CRON_SECRET`:
   - `*/15m` expiry claim.
   - `*/30m` eskalasi SLA triage (12 jam) + eskalasi verifikasi (24 jam).
   - `hourly` `CLEANED` → `OVERDUE_VERIFICATION` (72 jam, set `overdue_at`).
   - `hourly` evaluasi **auto-verify** (tambah 48 jam + semua syarat terpenuhi) → `VERIFIED_CLEAN` + flag `auto_verified`, cair 70% poin pembersih, sisanya `pending` → antrian sampling.
   - `daily` penandaan hotspot (recurrence ≥ 3 / 30 hari), expiry laporan (14 hari → `EXPIRED`, poin pending dibatalkan), cleanup sesi & kode voucher expired.
-- [ ] **[BE]** Snapshot syarat auto-verify per keputusan (untuk audit sampling).
-- [ ] **[BE]** **Sampling audit** (`/admin/sampling`): antrian `auto_verified`, keputusan sah → sisa 30% cair / manipulasi → `revoked` + flag + audit; statistik proporsi auto-verify + peringatan saklar.
-- [ ] **[BE]** **Hotspot** (`/admin/hotspot`): peta overlay + tabel + ekspor.
-- [ ] **[BE]** **Voucher**: CRUD katalog, upload stok kode per baris (validasi duplikat, audit), stok tabel.
-- [ ] **[BE]** **Redeem atomik**: row lock 1 kode `tersedia` → `tertukar` + debit saldo `available` + `redemptions` (unique 1 kode 1×) dalam 1 transaksi; gagal = "Stok habis"/"Poin tidak cukup".
-- [ ] **[FE]** `/voucher`: katalog + stok, modal "Tukar voucher?", hasil kode + riwayat penukaran (`/voucher/riwayat`).
-- [ ] **[FE]** Badge `auto_verified` + "menunggu audit admin" (30% pending) di sisi user/petugas/admin.
-- [ ] **[TEST]** Integrasi: job expiry claim/overdue/auto-verify dijalankan manual pada data seed; race redeem 2 user; sampling sah/manipulasi; hotspot muncul pada 3 recurrence.
+- [x] **[BE]** Snapshot syarat auto-verify per keputusan (untuk audit sampling).
+- [x] **[BE]** **Sampling audit** (`/admin/sampling`): antrian `auto_verified`, keputusan sah → sisa 30% cair / manipulasi → `revoked` + flag + audit; statistik proporsi auto-verify + peringatan saklar.
+- [x] **[BE]** **Hotspot** (`/admin/hotspot`): peta overlay + tabel + ekspor.
+- [x] **[BE]** **Voucher**: CRUD katalog, upload stok kode per baris (validasi duplikat, audit), stok tabel.
+- [x] **[BE]** **Redeem atomik**: row lock 1 kode `tersedia` → `tertukar` + debit saldo `available` + `redemptions` (unique 1 kode 1×) dalam 1 transaksi; gagal = "Stok habis"/"Poin tidak cukup".
+- [x] **[FE]** `/voucher`: katalog + stok, modal "Tukar voucher?", hasil kode + riwayat penukaran (`/voucher/riwayat`).
+- [x] **[FE]** Badge `auto_verified` + "menunggu audit admin" (30% pending) di sisi user/petugas/admin.
+- [x] **[TEST]** Integrasi: job expiry claim/overdue/auto-verify dijalankan manual pada data seed; race redeem 2 user; sampling sah/manipulasi; hotspot muncul pada 3 recurrence.
+
+> ✅ Fase 2–7 selesai per 25 Des 2026 (lihat update di atas).
 
 **Gate Fase 7:** KPI "0 laporan `CLEANED` menggantung" terpenuhi di seed; poin auto-verify parsial + sampling jalan; voucher tuntas tanpa double-redeem.
 
@@ -245,7 +250,7 @@ Sumber: `00-overview` §1.4, §9.5–§9.7; `03-role-admin` §6, §8–§9.
 
 # Fase 8 — PWA, Hardening & QA Rilis (Lintas Role)
 
-- [ ] **[FE]** PWA: manifest + service worker shell caching; ikon; theme color brand.
+- [x] **[FE]** PWA: manifest + service worker shell caching; ikon; theme color brand.
 - [ ] **[BE]** Security pass: rate-limit semua endpoint mutasi, validasi upload server, presigned URL berexpiry, buang EXIF tak relevan sebelum tampil publik, GPS verifikator tidak ditampilkan presisi.
 - [ ] **[BE]** Privacy: jalur takedown foto (sudah Fase 6) diuji; kebijakan tampilan foto semi-publik.
 - [ ] **[TEST]** Jalankan semua test case prioritas: `01-role-user` §10 (10 case), `02-role-petugas` §9 (9 case), `03-role-admin` §13 (10 case).
@@ -262,12 +267,12 @@ Sumber: `00-overview` §1.4, §9.5–§9.7; `03-role-admin` §6, §8–§9.
 | --- | --- | --- | --- | --- |
 | 0 | Fondasi: schema, config, design system, shell | semua | — | [x] ✅ |
 | 1 | Auth, session, guard, blokir | semua | 0 | [x] ✅ |
-| 2 | Lapor multifoto + GPS + AI + map/list | User | 1 | [ ] |
-| 3 | Triage + claim + timeout | Petugas (+User klaim) | 2 | [ ] |
-| 4 | Before/after in-app + verifikasi + poin | User | 3 | [ ] |
-| 5 | Verifikasi petugas + self-verify | Petugas | 4 | [ ] |
-| 6 | Panel admin lengkap + config + audit | Admin | 3 (ideal 5) | [ ] |
-| 7 | Overdue, auto-verify, sampling, hotspot, voucher | lintas role | 5 + 6 | [ ] |
-| 8 | PWA, hardening, QA rilis | lintas role | 7 | [ ] |
+| 2 | Lapor multifoto + GPS + AI + map/list | User | 1 | [x] ✅ |
+| 3 | Triage + claim + timeout | Petugas (+User klaim) | 2 | [x] ✅ |
+| 4 | Before/after in-app + verifikasi + poin | User | 3 | [x] ✅ |
+| 5 | Verifikasi petugas + self-verify | Petugas | 4 | [x] ✅ |
+| 6 | Panel admin lengkap + config + audit | Admin | 3 (ideal 5) | [x] ✅ |
+| 7 | Overdue, auto-verify, sampling, hotspot, voucher | lintas role | 5 + 6 | [x] ✅ |
+| 8 | PWA, hardening, QA rilis | lintas role | 7 | ⏳ PWA selesai; QA/security pass sisa |
 
 Checklist per fase dicentang di bagian masing-masing di atas; tabel ini hanya ringkasan status fase.
