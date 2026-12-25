@@ -9,22 +9,14 @@
 	import { toast } from '#lib/components/ui/toast.svelte';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { Ban, CheckCircle2, Gift, Pencil, Ticket, Trash2 } from '@lucide/svelte';
+	import { VOUCHER_KINDS, voucherKindLabel } from '#lib/labels';
 	import { formatNumber } from '#lib/utils/format';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
-	const KINDS = [
-		{ value: 'makanan', label: 'Makanan' },
-		{ value: 'transportasi', label: 'Transportasi' },
-		{ value: 'pulsa', label: 'Pulsa' },
-		{ value: 'belanja', label: 'Belanja' },
-		{ value: 'lainnya', label: 'Lainnya' }
-	];
-
-	function kindLabel(kind: string): string {
-		return kind.charAt(0).toUpperCase() + kind.slice(1);
-	}
+	// Sumber jenis voucher sama dengan tampilan user (#lib/labels).
+	const KINDS = Object.entries(VOUCHER_KINDS).map(([value, label]) => ({ value, label }));
 
 	const CODES_PLACEHOLDER = 'KODE-001\nKODE-002';
 
@@ -168,7 +160,7 @@
 						<tr>
 							<td data-label="Voucher">
 								<div class="font-semibold text-ink">{v.name}</div>
-								<div class="text-xs text-muted">Jenis: {kindLabel(v.kind)}</div>
+								<div class="text-xs text-muted">Jenis: {voucherKindLabel(v.kind)}</div>
 							</td>
 							<td data-label="Harga" class="font-semibold text-ink tabular-nums">{formatNumber(v.pointCost)} poin</td>
 							<td data-label="Stok" class="text-xs text-muted">
@@ -265,7 +257,7 @@
 			<Field label="Jenis" required>
 				<select name="kind" required>
 					{#if !KINDS.some((k) => k.value === et.kind)}
-						<option value={et.kind} selected>{kindLabel(et.kind)}</option>
+						<option value={et.kind} selected>{voucherKindLabel(et.kind)}</option>
 					{/if}
 					{#each KINDS as k (k.value)}
 						<option value={k.value} selected={et.kind === k.value}>{k.label}</option>

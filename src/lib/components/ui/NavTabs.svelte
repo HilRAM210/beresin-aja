@@ -17,7 +17,7 @@
 	}
 </script>
 
-<nav class="flex gap-1 overflow-x-auto rounded-2xl border border-line bg-white p-1" aria-label="Bagian halaman">
+<nav class="hide-scrollbar flex gap-1 overflow-x-auto rounded-2xl border border-line bg-white p-1" aria-label="Bagian halaman">
 	{#each items as item (item.href)}
 		<a
 			href={item.href}

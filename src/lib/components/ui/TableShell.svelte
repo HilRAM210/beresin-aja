@@ -86,21 +86,6 @@
 <style>
 	.table-shell {
 		position: relative;
-		scrollbar-width: thin;
-		scrollbar-color: var(--color-rail) transparent;
-	}
-
-	.table-shell::-webkit-scrollbar {
-		height: 8px;
-	}
-
-	.table-shell::-webkit-scrollbar-track {
-		background: transparent;
-	}
-
-	.table-shell::-webkit-scrollbar-thumb {
-		background: var(--color-rail);
-		border-radius: 999px;
 	}
 
 	.table-shell :global(table) {

@@ -70,7 +70,7 @@
 			role="dialog"
 			aria-modal="true"
 			aria-label={title}
-			class="pointer-events-auto w-full overflow-auto bg-white outline-none {variant === 'sheet'
+			class="pointer-events-auto w-full overflow-auto overscroll-contain bg-white outline-none {variant === 'sheet'
 				? 'max-h-[88vh] rounded-t-[28px] pb-[calc(20px+env(safe-area-inset-bottom,0px))]'
 				: 'max-h-[90vh] max-w-[640px] rounded-3xl'} p-5"
 		>

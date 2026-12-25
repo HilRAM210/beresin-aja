@@ -120,7 +120,7 @@
 			</button>
 		</div>
 
-		<nav class="flex-1 overflow-y-auto px-4 py-4">
+		<nav class="flex-1 overflow-y-auto overscroll-contain px-4 py-4">
 			{#each sections as section (section.label)}
 				<p class="mt-2 mb-2 px-3.5 text-[11px] font-extrabold tracking-[.12em] text-muted uppercase first:mt-0">{section.label}</p>
 				<div class="space-y-1">

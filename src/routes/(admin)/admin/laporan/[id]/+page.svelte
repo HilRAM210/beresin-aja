@@ -260,7 +260,7 @@
 
 				<div>
 					<div class="mb-2 text-sm font-bold text-ink">Riwayat verifikasi</div>
-					<div class="max-h-56 space-y-2 overflow-auto">
+					<div class="max-h-56 space-y-2 overflow-auto overscroll-contain">
 						{#each detail.verifications as v (v.id)}
 							<div class="rounded-xl border border-line px-3 py-2 text-xs">
 								<div class="flex flex-wrap items-center gap-2">
@@ -279,7 +279,7 @@
 
 				<div>
 					<div class="mb-2 text-sm font-bold text-ink">Riwayat poin</div>
-					<div class="max-h-56 space-y-2 overflow-auto">
+					<div class="max-h-56 space-y-2 overflow-auto overscroll-contain">
 						{#each detail.ledger as l (l.id)}
 							<div class="rounded-xl border border-line px-3 py-2 text-xs">
 								<div class="flex flex-wrap items-center gap-2">

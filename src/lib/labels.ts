@@ -264,6 +264,35 @@ export const ACCOUNT_BLOCK_ACTIONS = {
 } as const;
 
 // ---------------------------------------------------------------------------
+// Jenis voucher — satu sumber untuk label (form admin) & ikon (tampilan user).
+// ---------------------------------------------------------------------------
+
+export const VOUCHER_KINDS: Record<string, string> = {
+	makanan: 'Makanan',
+	transportasi: 'Transportasi',
+	pulsa: 'Pulsa',
+	belanja: 'Belanja',
+	lainnya: 'Lainnya'
+};
+
+/** Alias data lama → jenis kanonik. */
+const VOUCHER_KIND_ALIASES: Record<string, string> = {
+	gojek: 'transportasi'
+};
+
+/** Jenis kanonik dari nilai tersimpan (mendukung alias data lama). */
+export function canonicalVoucherKind(kind: string | null | undefined): string {
+	if (!kind) return 'lainnya';
+	return VOUCHER_KIND_ALIASES[kind] ?? kind;
+}
+
+export function voucherKindLabel(kind: string | null | undefined): string {
+	if (!kind) return '-';
+	const canonical = canonicalVoucherKind(kind);
+	return VOUCHER_KINDS[canonical] ?? kind.charAt(0).toUpperCase() + kind.slice(1);
+}
+
+// ---------------------------------------------------------------------------
 // Label tenggat (dipakai DeadlineChip & teks sisa waktu)
 // ---------------------------------------------------------------------------
 

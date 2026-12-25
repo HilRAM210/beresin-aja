@@ -7,7 +7,8 @@
 	import { toast } from '#lib/components/ui/toast.svelte';
 	import { describeActionResultError } from '#lib/utils/forms';
 	import { formatDateTime, formatNumber } from '#lib/utils/format';
-	import { ChevronLeft, ChevronRight, Check, Copy, Gift, Soup, Car, Ticket } from '@lucide/svelte';
+	import { ChevronLeft, ChevronRight, Check, Copy, Gift, Soup, Car, Ticket, Smartphone, ShoppingBag } from '@lucide/svelte';
+	import { canonicalVoucherKind, voucherKindLabel } from '#lib/labels';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -31,17 +32,25 @@
 		}
 	}
 
-	const kindIcon = (kind: string) =>
-		kind === 'makanan' ? Soup : kind === 'gojek' ? Car : Ticket;
-	const kindClass = (kind: string) =>
-		kind === 'makanan'
-			? 'bg-orange-50 text-orange-600'
-			: kind === 'gojek'
-				? 'bg-sky-50 text-sky-700'
-				: 'bg-green-50 text-green-700';
+	// Ikon & warna per jenis voucher (kanonik via #lib/labels; alias data lama ikut didukung).
+	const KIND_ICONS: Record<string, typeof Soup> = {
+		makanan: Soup,
+		transportasi: Car,
+		pulsa: Smartphone,
+		belanja: ShoppingBag,
+		lainnya: Ticket
+	};
+	const KIND_CLASSES: Record<string, string> = {
+		makanan: 'bg-orange-50 text-orange-600',
+		transportasi: 'bg-sky-50 text-sky-700',
+		pulsa: 'bg-violet-50 text-violet-700',
+		belanja: 'bg-brand-50 text-brand-700',
+		lainnya: 'bg-slate-100 text-slate-600'
+	};
 
-	/** Fallback label jenis voucher: kapitalisasi rapi, misal "Makanan". */
-	const kindLabel = (kind: string) => kind.charAt(0).toUpperCase() + kind.slice(1);
+	const kindIcon = (kind: string) => KIND_ICONS[canonicalVoucherKind(kind)] ?? Ticket;
+	const kindClass = (kind: string) =>
+		KIND_CLASSES[canonicalVoucherKind(kind)] ?? KIND_CLASSES.lainnya;
 
 	const available = $derived(data.summary.balance.available);
 	const canAfford = (cost: number) => available >= cost;
@@ -129,7 +138,7 @@
 				<div class="min-w-0 flex-1">
 					<p class="text-[15px] leading-snug font-bold text-ink">{v.name}</p>
 					<p class="mt-1 text-xs text-muted">
-						{v.kind === 'makanan' ? 'Voucher makanan' : v.kind === 'gojek' ? 'Kode digital' : `Jenis: ${kindLabel(v.kind)}`}
+						Voucher {voucherKindLabel(v.kind)}
 					</p>
 					<p class="mt-0.5 text-xs text-muted">Stok: {v.stock}</p>
 					<p class="mt-2 text-sm font-extrabold text-brand-700 tabular-nums">{formatNumber(v.pointCost)} poin</p>
