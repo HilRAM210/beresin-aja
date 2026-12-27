@@ -58,6 +58,8 @@
 	let myLocation = $state(false);
 	let filterOpen = $state(false);
 	let radiusKm = $state(5);
+	// Default "Semua jarak" agar pin laporan di seluruh Banten tidak tersaring radius kecil.
+	let radiusAll = $state(true);
 	let selectedId = $state<number | null>(null);
 
 	onMount(() => {
@@ -107,8 +109,10 @@
 				(r) => r.status === 'cleaned' || r.status === 'overdue_verification'
 			);
 		if (active === 'done') list = list.filter((r) => r.status === 'verified_clean');
-		// satu mekanisme radius: nilai slider selalu dipakai sebagai batas jarak
-		list = list.filter((r) => r.distanceM == null || r.distanceM <= radiusKm * 1000);
+		// radius hanya membatasi daftar bila "Semua jarak" tidak aktif
+		if (!radiusAll) {
+			list = list.filter((r) => r.distanceM == null || r.distanceM <= radiusKm * 1000);
+		}
 		const sorted = [...list];
 		if (sortBy === 'terdekat') {
 			sorted.sort(
@@ -152,6 +156,7 @@
 		active = 'all';
 		sortBy = 'terdekat';
 		radiusKm = 5;
+		radiusAll = true;
 	}
 
 	/** Hitung mundur hanya untuk kartu laporan milik sendiri yang sedang berjalan. */
@@ -230,7 +235,7 @@
 			onclick={() => (filterOpen = true)}
 			class="inline-flex items-center gap-1.5 rounded-full border border-[#dbe7e1] bg-white px-3 py-2 text-xs font-semibold text-[#52625b]"
 		>
-			<SlidersHorizontal size={14} /> Radius: {radiusKm} km
+			<SlidersHorizontal size={14} /> Radius: {radiusAll ? 'Semua' : `${radiusKm} km`}
 		</button>
 		<label class="ml-auto flex items-center gap-2 text-xs font-semibold text-muted">
 			Urutkan
@@ -329,7 +334,7 @@
 	{/if}
 	<div class="mt-3 space-y-0.5 text-center text-xs text-muted">
 		<p>Urutan: {sortLabels[sortBy]}</p>
-		<p>Radius: {radiusKm} km</p>
+		<p>Radius: {radiusAll ? 'Semua jarak' : `${radiusKm} km`}</p>
 	</div>
 </section>
 
@@ -362,10 +367,22 @@
 			</div>
 
 			<p class="mt-4 mb-2 text-xs font-bold tracking-wide text-muted uppercase">Radius</p>
-			<input type="range" min="1" max="10" step="1" bind:value={radiusKm} class="w-full accent-[#168a4d]" />
+			<label class="mb-3 flex items-center justify-between rounded-xl border border-line bg-surface px-3 py-2.5">
+				<span class="text-sm font-semibold text-ink">Semua jarak (tanpa batas radius)</span>
+				<input type="checkbox" bind:checked={radiusAll} class="h-4 w-4 accent-[#168a4d]" />
+			</label>
+			<input
+				type="range"
+				min="1"
+				max="10"
+				step="1"
+				bind:value={radiusKm}
+				disabled={radiusAll}
+				class="w-full accent-[#168a4d] disabled:opacity-40"
+			/>
 			<div class="mt-1 flex justify-between text-xs text-muted">
 				<span>1 km</span>
-				<span class="font-semibold text-ink">Radius: {radiusKm} km</span>
+				<span class="font-semibold text-ink">{radiusAll ? 'Semua jarak' : `Radius: ${radiusKm} km`}</span>
 				<span>10 km</span>
 			</div>
 

@@ -518,7 +518,13 @@
 							</p>
 						{/if}
 						<div class="relative mt-3">
-							<MapView pins={mapPins} height="144px" center={{ lat: r.lat, lng: r.lng }} zoom={16} />
+							<MapView
+								pins={mapPins}
+								height="144px"
+								center={{ lat: r.lat, lng: r.lng }}
+								zoom={16}
+								autoFit={false}
+							/>
 							<div class="pointer-events-none absolute right-3 bottom-3 rounded-lg border border-white/70 bg-white/80 px-2.5 py-1.5 text-[10px] font-semibold text-ink backdrop-blur tabular-nums">
 								{r.lat.toFixed(5)}, {r.lng.toFixed(5)}
 							</div>

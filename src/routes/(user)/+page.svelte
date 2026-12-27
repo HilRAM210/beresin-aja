@@ -12,6 +12,9 @@
 
 	let { data }: PageProps = $props();
 
+	// Fallback peta saat belum ada pin: tampilkan seluruh wilayah Banten (auto-fit ke pin bila ada).
+	const MAP_CENTER = { lat: -6.3, lng: 106.15 };
+
 	const firstName = $derived(data.user.name.split(/\s+/)[0] ?? data.user.name);
 	const pins = $derived(
 		data.mapPins.map((p) => ({
@@ -104,7 +107,7 @@
 	</div>
 	<div class="overflow-hidden rounded-3xl border border-line bg-white shadow-card">
 		<div class="relative">
-			<MapView {pins} height="208px" center={data.defaultPosition} zoom={12} />
+			<MapView {pins} height="208px" center={MAP_CENTER} zoom={9} />
 			<div class="pointer-events-none absolute bottom-3 left-3 flex items-center gap-1.5 rounded-xl border border-white/70 bg-white/80 px-3 py-2 text-xs font-semibold text-[#3f4f49] shadow-card backdrop-blur">
 				<span class="inline-block h-2 w-2 rounded-full bg-blue-500"></span> Di sekitarmu (perkiraan area)
 			</div>

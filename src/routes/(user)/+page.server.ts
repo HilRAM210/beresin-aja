@@ -23,12 +23,17 @@ export const load: PageServerLoad = async () => {
 	const user = requireUser();
 	await releaseExpiredClaimsLite(user.id);
 
-	const [summary, allActive, reporterPoints, runningRows] = await Promise.all([
+	const [summary, allActive, mapRows, reporterPoints, runningRows] = await Promise.all([
 		getUserSummary(user.id),
 		listBrowseReports({ id: user.id }, {
 			position: DEFAULT_POS,
 			statuses: ['valid', 'claimed', 'cleaned', 'overdue_verification'],
 			limit: 60
+		}),
+		// Pin peta: semua laporan aktif termasuk yang baru dilaporkan (sebelum/selama triage)
+		listBrowseReports({ id: user.id }, {
+			statuses: ['reported', 'valid', 'claimed', 'cleaned', 'overdue_verification'],
+			limit: 40
 		}),
 		getConfig('point_reporter'),
 		// laporan milik sendiri / yang sedang diklaim, masih berjalan
@@ -117,8 +122,8 @@ export const load: PageServerLoad = async () => {
 		deadline: deadlineById.get(r.id) ?? null
 	}));
 
-	// Peta kecil: semua laporan aktif (pin) + preview pin terdekat
-	const mapPins = allActive.slice(0, 40).map((r) => ({
+	// Peta kecil: semua laporan aktif (termasuk status Dilaporkan) sebagai pin
+	const mapPins = mapRows.map((r) => ({
 		id: r.id,
 		lat: r.lat,
 		lng: r.lng,
