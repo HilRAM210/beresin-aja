@@ -120,6 +120,7 @@ Ganti password admin sebelum dipakai di luar development. Fixture dev petugas (`
 | `npm run db:seed:petugas` | Fixture dev petugas: 9 laporan `[DEMO]` semua status + foto contoh R2 (tambah `-- --reset` untuk buat ulang; hanya DB lokal) |
 | `npm run db:fresh` | **Hapus semua schema** → migrasi dari nol → `db:seed`. Butuh konfirmasi (atau `-- --yes`); tolak DB remote kecuali `-- --force`; tolak `NODE_ENV=production` |
 | `npm run db:fresh:dev` | Seperti `db:fresh` + seed dev (voucher contoh + fixture petugas). Contoh: `npm run db:fresh:dev -- --yes` |
+| `npm run db:repair:rejected` | Perbaikan data: arsipkan foto bukti dari percobaan yang ditolak (`rejected_after`) & benahi laporan stuck. Dry-run default; tambah `-- --apply` untuk menerapkan |
 
 ### Database: development vs produksi
 

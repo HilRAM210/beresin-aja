@@ -26,6 +26,7 @@
 		stage: string;
 		r2Key: string;
 		isHidden: boolean;
+		voidedAt: string | Date | null;
 		createdAt: string | Date;
 		url: string | null;
 	}
@@ -403,6 +404,9 @@
 								<Chip tone={p.isHidden ? 'rose' : 'emerald'}>
 									{p.isHidden ? 'Disembunyikan' : 'Tampil'}
 								</Chip>
+								{#if p.voidedAt}
+									<Chip tone="amber">Arsip bukti ditolak</Chip>
+								{/if}
 							</div>
 							<div class="mt-1 text-muted tabular-nums">{formatDateTime(p.createdAt)}</div>
 							<form

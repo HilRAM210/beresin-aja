@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, inArray, or } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, isNull, or } from 'drizzle-orm';
 import { db } from '../../db/index';
 import {
 	auditLog,
@@ -139,7 +139,7 @@ export async function getReportDetail(id: number, opts: { includeHidden?: boolea
 	const signed = await signReportPhotos(photoRows, {
 		includeHidden: opts.includeHidden ?? false
 	});
-	const photosWithDistance = signed.map((p) => ({
+	const withDistance = (p: (typeof signed)[number]) => ({
 		...p,
 		exifDistanceM:
 			p.exifLat != null && p.exifLng != null
@@ -150,11 +150,18 @@ export async function getReportDetail(id: number, opts: { includeHidden?: boolea
 						)
 					)
 				: null
-	}));
+	});
+	// Hanya foto aktif (belum di-void) yang dipakai untuk verifikasi/tampilan biasa.
+	const activePhotos = signed.filter((p) => !p.voidedAt).map(withDistance);
+	const archivedPhotos = signed.filter((p) => p.voidedAt).map(withDistance);
 	const photos = {
-		beforeReporter: photosWithDistance.filter((p) => p.stage === 'before_reporter'),
-		beforeCleaner: photosWithDistance.filter((p) => p.stage === 'before_cleaner'),
-		after: photosWithDistance.filter((p) => p.stage === 'after')
+		beforeReporter: activePhotos.filter((p) => p.stage === 'before_reporter'),
+		beforeCleaner: activePhotos.filter((p) => p.stage === 'before_cleaner'),
+		after: activePhotos.filter((p) => p.stage === 'after')
+	};
+	const voidedPhotos = {
+		beforeCleaner: archivedPhotos.filter((p) => p.stage === 'before_cleaner'),
+		after: archivedPhotos.filter((p) => p.stage === 'after')
 	};
 
 	const verificationRows = await db
@@ -215,6 +222,7 @@ export async function getReportDetail(id: number, opts: { includeHidden?: boolea
 		reporterEmail: row.reporterEmail,
 		claimedByUser,
 		photos,
+		voidedPhotos,
 		verifications: verificationRows,
 		ledger,
 		relatedTitle,
@@ -329,7 +337,8 @@ export async function listVerificationQueue(): Promise<VerificationQueueItem[]> 
 		.where(
 			and(
 				inArray(reportPhotos.reportId, ids),
-				inArray(reportPhotos.stage, ['before_cleaner', 'after'])
+				inArray(reportPhotos.stage, ['before_cleaner', 'after']),
+				isNull(reportPhotos.voidedAt)
 			)
 		)
 		.orderBy(asc(reportPhotos.createdAt));
@@ -448,7 +457,8 @@ export async function listMyTasks(userId: number) {
 					.where(
 						and(
 							inArray(reportPhotos.reportId, ids),
-							inArray(reportPhotos.stage, ['before_cleaner', 'after'])
+							inArray(reportPhotos.stage, ['before_cleaner', 'after']),
+							isNull(reportPhotos.voidedAt)
 						)
 					)
 					.orderBy(asc(reportPhotos.createdAt))

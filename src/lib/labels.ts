@@ -189,6 +189,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
 	INVALID_REPORT: 'Menandai laporan tidak sah',
 	UPDATE_STATUS: 'Mengubah status laporan',
 	AUTO_TRIAGE_SLA: 'Menyetujui otomatis setelah batas pemeriksaan',
+	REPAIR_REJECTED_PHOTOS: 'Perbaikan arsip bukti ditolak',
 	SET_MANUAL_BRACKET: 'Menetapkan tingkat volume',
 	CLAIM_REPORT: 'Mengklaim laporan',
 	VERIFY_REPORT: 'Memverifikasi kebersihan',

@@ -39,7 +39,12 @@ export const load: PageServerLoad = async () => {
 
 	// fetch photos and ledger for queued reports
 	const ids = queue.map((r) => r.id);
-	const photos = ids.length ? await db.select().from(reportPhotos).where(sql`${reportPhotos.reportId} in ${ids}`) : [];
+	const photos = ids.length
+		? await db
+				.select()
+				.from(reportPhotos)
+				.where(and(isNull(reportPhotos.voidedAt), sql`${reportPhotos.reportId} in ${ids}`))
+		: [];
 	const ledgers = ids.length ? await db.select().from(pointLedger).where(and(sql`${pointLedger.reportId} in ${ids}`, eq(pointLedger.role, 'cleaner'))) : [];
 
 	const photosByReport = new Map<number, typeof photos>();

@@ -163,6 +163,8 @@ export const reportPhotos = pgTable(
 		exifLng: doublePrecision('exif_lng'),
 		// Takedown foto (privasi: wajah/plat) oleh admin
 		isHidden: boolean('is_hidden').notNull().default(false),
+		// Foto percobaan lama yang ditolak (rejected_after) diarsipkan; null = bukti aktif percobaan berjalan
+		voidedAt: timestamp('voided_at', { withTimezone: true }),
 		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 	},
 	(t) => [

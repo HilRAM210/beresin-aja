@@ -24,6 +24,7 @@
 		"db:seed:petugas": "node --import tsx --env-file=.env scripts/seed-petugas.ts",
 		"db:fresh": "node --import tsx --env-file=.env scripts/db-fresh.ts",
 		"db:fresh:dev": "node --import tsx --env-file=.env scripts/db-fresh.ts --dev",
+		"db:repair:rejected": "node --import tsx --env-file=.env scripts/repair-rejected-photos.ts",
 		"test": "vitest run",
 		"test:watch": "vitest"
 	},

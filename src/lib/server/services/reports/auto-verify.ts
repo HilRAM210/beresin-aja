@@ -1,4 +1,4 @@
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, isNull, ne } from 'drizzle-orm';
 import { db } from '../../db/index';
 import {
 	pointLedger,
@@ -115,6 +115,7 @@ async function autoVerifyOne(
 	now: Date
 ): Promise<boolean> {
 	if (!report.claimedBy || !report.cleanedAt) return false;
+	const cleanedAt = report.cleanedAt;
 	// needs_manual_bracket tanpa bracket final = tidak boleh auto-verify (PRD §3)
 	if (report.needsManualBracket && !report.bracketFinal && !report.bracketCleaner) return false;
 
@@ -125,7 +126,13 @@ async function autoVerifyOne(
 	const photos = await db
 		.select()
 		.from(reportPhotos)
-		.where(and(eq(reportPhotos.reportId, report.id), ne(reportPhotos.stage, 'before_reporter')));
+		.where(
+			and(
+				eq(reportPhotos.reportId, report.id),
+				ne(reportPhotos.stage, 'before_reporter'),
+				isNull(reportPhotos.voidedAt)
+			)
+		);
 	const before = photos.filter((p) => p.stage === 'before_cleaner');
 	const after = photos.filter((p) => p.stage === 'after');
 	if (before.length === 0 || after.length === 0) return false;
@@ -150,13 +157,14 @@ async function autoVerifyOne(
 		.limit(1);
 	if (!cleaner || cleaner.reputation < cfg.minReputation) return false;
 
-	// --- tidak ada REJECTED_AFTER sebelumnya ---
-	const rejected = await db
-		.select({ id: verifications.id })
+	// --- tidak ada REJECTED_AFTER pada percobaan aktif (setelah cleanedAt terbaru) ---
+	// Penolakan dari percobaan lama (sebelum rework) tidak memblokir auto-verify percobaan baru.
+	const rejectionRows = await db
+		.select({ createdAt: verifications.createdAt })
 		.from(verifications)
-		.where(and(eq(verifications.reportId, report.id), eq(verifications.result, 'rejected_after')))
-		.limit(1);
-	if (rejected.length > 0) return false;
+		.where(and(eq(verifications.reportId, report.id), eq(verifications.result, 'rejected_after')));
+	if (rejectionRows.some((v) => v.createdAt.getTime() > cleanedAt.getTime())) return false;
+	const previousRejections = rejectionRows.length;
 
 	const totalPoints = cleanerPoints(finalBracket, cfg.cleanerPoints);
 
@@ -259,6 +267,7 @@ async function autoVerifyOne(
 				bracketFinal: finalBracket,
 				pointRatio: cfg.ratio,
 				cleanerPoints: totalPoints,
+				previousRejections,
 				conditions: {
 					cleanerReputation: cleaner.reputation,
 					minReputation: cfg.minReputation,

@@ -1,6 +1,6 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { db } from '../../db/index';
-import { pointLedger, reports, users, verifications } from '../../db/schema';
+import { pointLedger, reportPhotos, reports, users, verifications } from '../../db/schema';
 import { DomainError } from '../../errors';
 import { writeAudit } from '../audit';
 import { getConfig } from '../config';
@@ -232,7 +232,9 @@ export async function verifyReport(
 			note
 		});
 
-		// Laporan kembali ke VALID; kolom claim/cleaned dibersihkan, foto & verifikasi tetap ada.
+		// Laporan kembali ke VALID; kolom claim/cleaned dibersihkan.
+		// Bukti foto pembersih percobaan ini diarsipkan (voided_at) agar percobaan
+		// berikutnya mulai dari nol; riwayat verifikasi & foto lama tetap tersimpan.
 		await tx
 			.update(reports)
 			.set({
@@ -244,11 +246,24 @@ export async function verifyReport(
 				overdueAt: null,
 				verificationDueAt: null,
 				bracketFinal: null,
+				bracketCleaner: null,
 				verifiedBy: null,
 				verifiedAt: null,
 				updatedAt: now
 			})
 			.where(eq(reports.id, reportId));
+
+		const archived = await tx
+			.update(reportPhotos)
+			.set({ voidedAt: now })
+			.where(
+				and(
+					eq(reportPhotos.reportId, reportId),
+					inArray(reportPhotos.stage, ['before_cleaner', 'after']),
+					isNull(reportPhotos.voidedAt)
+				)
+			)
+			.returning({ id: reportPhotos.id });
 
 		// Poin pending pembersih dibatalkan; poin pelapor tetap pending
 		await revokePendingForReport(tx, reportId, { role: 'cleaner' });
@@ -276,7 +291,13 @@ export async function verifyReport(
 			entity: 'report',
 			entityId: String(reportId),
 			before: { status: report.status, claimedBy: report.claimedBy },
-			after: { status: next, result: 'rejected_after', selfVerify, note }
+			after: {
+				status: next,
+				result: 'rejected_after',
+				selfVerify,
+				note,
+				archivedPhotos: archived.length
+			}
 		});
 
 		return { status: next, result: 'rejected_after', selfVerify };

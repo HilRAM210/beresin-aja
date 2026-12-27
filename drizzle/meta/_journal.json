@@ -8,6 +8,13 @@
       "when": 1797566539390,
       "tag": "0000_chemical_anita_blake",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798345355453,
+      "tag": "0001_closed_deathstrike",
+      "breakpoints": true
     }
   ]
 }

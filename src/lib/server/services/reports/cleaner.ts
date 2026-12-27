@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import { db } from '../../db/index';
 import { pointLedger, reportPhotos, reports } from '../../db/schema';
 import { DomainError } from '../../errors';
@@ -81,7 +81,13 @@ export async function uploadCleanerPhotos(
 	const existing = await db
 		.select({ id: reportPhotos.id })
 		.from(reportPhotos)
-		.where(and(eq(reportPhotos.reportId, reportId), eq(reportPhotos.stage, stage)));
+		.where(
+			and(
+				eq(reportPhotos.reportId, reportId),
+				eq(reportPhotos.stage, stage),
+				isNull(reportPhotos.voidedAt)
+			)
+		);
 	if (existing.length + photos.length > maxPhotos) {
 		throw new DomainError(
 			'too_many_photos',
@@ -95,7 +101,13 @@ export async function uploadCleanerPhotos(
 		const beforeRows = await db
 			.select({ id: reportPhotos.id })
 			.from(reportPhotos)
-			.where(and(eq(reportPhotos.reportId, reportId), eq(reportPhotos.stage, 'before_cleaner')));
+			.where(
+				and(
+					eq(reportPhotos.reportId, reportId),
+					eq(reportPhotos.stage, 'before_cleaner'),
+					isNull(reportPhotos.voidedAt)
+				)
+			);
 		if (beforeRows.length === 0) {
 			throw new DomainError(
 				'before_required',

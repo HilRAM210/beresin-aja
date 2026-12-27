@@ -316,8 +316,24 @@
 													Tambah Foto Sebelum
 												</Button>
 											{:else}
-												<Button href={`/petugas/verifikasi?id=${t.id}`} size="sm" full>
-													Verifikasi Kebersihan
+												<Button
+													type="button"
+													size="sm"
+													full
+													disabled={uploading}
+													onclick={() => openCamera(t, 'after')}
+												>
+													<Camera size={14} /> {uploading ? 'Mengunggah…' : 'Ambil Foto Sesudah & Selesaikan'}
+												</Button>
+												<Button
+													type="button"
+													size="sm"
+													variant="secondary"
+													full
+													disabled={uploading || t.beforeCount >= data.limits.maxPhotos}
+													onclick={() => openCamera(t, 'before_cleaner')}
+												>
+													Tambah Foto Sebelum
 												</Button>
 											{/if}
 										{:else}

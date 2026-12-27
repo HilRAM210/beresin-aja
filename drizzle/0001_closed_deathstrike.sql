@@ -1,0 +1,1 @@
+ALTER TABLE "report_photos" ADD COLUMN "voided_at" timestamp with time zone;
