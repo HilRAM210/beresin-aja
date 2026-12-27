@@ -13,16 +13,6 @@
 
 	let { data }: PageProps = $props();
 
-	type RelatedReport = { id: number; title: string; status: string };
-
-	function relatedReports(h: (typeof data.hotspots)[number]): RelatedReport[] {
-		if (h.relatedReportId == null) return [];
-		const map = data.byRelated as unknown as Record<string, RelatedReport[]>;
-		return map[String(h.relatedReportId)] ?? [];
-	}
-
-	const relatedByHotspot = $derived(data.hotspots.map((h) => relatedReports(h)));
-
 	function exportCsv() {
 		const header = [
 			'place_label',
@@ -40,7 +30,7 @@
 			h.total,
 			h.firstSeen ? new Date(h.firstSeen as any).toISOString() : '',
 			h.lastSeen ? new Date(h.lastSeen as any).toISOString() : '',
-			h.relatedReportId ?? ''
+			h.relatedReportIds.join(';')
 		]);
 		const csv = [header, ...rows]
 			.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
@@ -155,9 +145,9 @@
 								{formatDate(h.firstSeen)} sampai {formatDate(h.lastSeen)}
 							</td>
 							<td data-label="Laporan terkait" class="text-xs">
-								{#if relatedByHotspot[i].length > 0}
+								{#if h.reports.length > 0}
 									<ul class="space-y-1">
-										{#each relatedByHotspot[i].slice(0, 5) as r (r.id)}
+										{#each h.reports.slice(0, 5) as r (r.id)}
 											<li class="flex flex-wrap items-baseline gap-x-1.5">
 												<a
 													class="font-semibold text-ink hover:text-brand-700"
@@ -170,8 +160,8 @@
 											</li>
 										{/each}
 									</ul>
-									{#if relatedByHotspot[i].length > 5}
-										<p class="mt-1 text-[11px] text-muted">+{formatNumber(relatedByHotspot[i].length - 5)} lagi</p>
+									{#if h.reports.length > 5}
+										<p class="mt-1 text-[11px] text-muted">+{formatNumber(h.reports.length - 5)} lagi</p>
 									{/if}
 								{:else}
 									<span class="text-muted">-</span>

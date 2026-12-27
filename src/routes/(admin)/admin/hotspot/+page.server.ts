@@ -1,64 +1,90 @@
-import { and, count, desc, eq, gte, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray } from 'drizzle-orm';
 import { db } from '#lib/server/db/index';
 import { reports } from '#lib/server/db/schema';
 import { requireRole } from '#lib/server/auth/guards';
 import { getConfig } from '#lib/server/services/config';
+import { clusterRecurrenceHotspots } from '#lib/server/services/reports/hotspot';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async () => {
 	requireRole('admin');
-	const threshold = Number(await getConfig('hotspot_threshold'));
-	const periodDays = Number(await getConfig('hotspot_period_days'));
-	const radiusM = Number(await getConfig('hotspot_radius_m'));
-	const since = new Date(Date.now() - periodDays * 24 * 60 * 60 * 1000);
+	const [threshold, periodDays, radiusM] = await Promise.all([
+		getConfig('hotspot_threshold'),
+		getConfig('hotspot_period_days'),
+		getConfig('hotspot_radius_m')
+	]);
+	const thresholdN = Number(threshold);
+	const since = new Date(Date.now() - Number(periodDays) * 24 * 60 * 60 * 1000);
 
-	// Hotspot sumber: laporan recurrence dalam periode, dikelompokkan per titik terkait.
-	const rows = await db
+	// Ambil semua laporan recurrence dalam periode, lalu cluster spasial memakai radius.
+	const recurrenceRows = await db
 		.select({
-			relatedReportId: reports.relatedReportId,
+			id: reports.id,
 			placeLabel: reports.placeLabel,
 			lat: reports.lat,
 			lng: reports.lng,
-			total: count(),
-			lastSeen: sql<Date>`max(${reports.createdAt})`,
-			firstSeen: sql<Date>`min(${reports.createdAt})`
+			createdAt: reports.createdAt,
+			relatedReportId: reports.relatedReportId,
+			title: reports.title,
+			status: reports.status
 		})
 		.from(reports)
-		.where(and(eq(reports.relationType, 'recurrence'), gte(reports.createdAt, since)))
-		.groupBy(reports.relatedReportId, reports.placeLabel, reports.lat, reports.lng)
-		.orderBy(desc(sql`count(*)`));
+		.where(and(eq(reports.relationType, 'recurrence'), gte(reports.createdAt, since)));
 
-	const hotspots = rows
-		.filter((r) => Number(r.total) >= threshold)
-		.map((r) => ({
-			...r,
-			total: Number(r.total),
-			lastSeen: r.lastSeen,
-			firstSeen: r.firstSeen
-		}));
+	const clusters = clusterRecurrenceHotspots(
+		recurrenceRows.map((r) => ({
+			id: r.id,
+			placeLabel: r.placeLabel,
+			lat: r.lat,
+			lng: r.lng,
+			createdAt: r.createdAt,
+			relatedReportId: r.relatedReportId
+		})),
+		{ radiusM: Number(radiusM), threshold: thresholdN }
+	);
 
-	const relatedIds = hotspots.map((h) => h.relatedReportId).filter((v): v is number => typeof v === 'number');
-	const related = relatedIds.length
+	// Ambil detail laporan terkait (laporan utama + laporan recurrence) untuk daftar di UI.
+	const allReportIds = Array.from(
+		new Set(
+			clusters.flatMap((c) => [
+				...c.reportIds,
+				...c.relatedReportIds
+			])
+		)
+	);
+	const detailRows = allReportIds.length
 		? await db
-				.select({ id: reports.id, title: reports.title, status: reports.status, placeLabel: reports.placeLabel, createdAt: reports.createdAt })
+				.select({
+					id: reports.id,
+					title: reports.title,
+					status: reports.status,
+					createdAt: reports.createdAt
+				})
 				.from(reports)
-				.where(sql`${reports.relatedReportId} in ${relatedIds} or ${reports.id} in ${relatedIds}`)
+				.where(inArray(reports.id, allReportIds))
 				.orderBy(desc(reports.createdAt))
-				.limit(200)
 		: [];
 
-	const byRelated = new Map<number, typeof related>();
-	for (const r of related) {
-		const key = (r as any).relatedReportId ?? r.id;
-		const id = typeof key === 'number' ? key : r.id;
-		const arr = byRelated.get(id) ?? [];
-		arr.push(r);
-		byRelated.set(id, arr);
-	}
+	const hotspots = clusters.map((c) => {
+		const ids = new Set([...c.reportIds, ...c.relatedReportIds]);
+		const reportsList = detailRows
+			.filter((r) => ids.has(r.id))
+			.map((r) => ({ id: r.id, title: r.title, status: r.status }))
+			.slice(0, 20);
+		return {
+			lat: c.lat,
+			lng: c.lng,
+			placeLabel: c.placeLabel,
+			total: c.total,
+			firstSeen: c.firstSeen,
+			lastSeen: c.lastSeen,
+			relatedReportIds: c.relatedReportIds,
+			reports: reportsList
+		};
+	});
 
 	return {
 		hotspots,
-		byRelated: Object.fromEntries(byRelated.entries()),
-		config: { threshold, periodDays, radiusM }
+		config: { threshold: thresholdN, periodDays: Number(periodDays), radiusM: Number(radiusM) }
 	};
 };
