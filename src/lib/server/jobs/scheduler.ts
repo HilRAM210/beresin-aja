@@ -3,6 +3,7 @@ import { dev } from '$app/env';
 import { cleanupExpiredSessions } from '../auth/session';
 import { releaseExpiredClaims } from '../services/reports/claim';
 import {
+	autoApproveOverdueTriage,
 	expireStaleReports,
 	expireVoucherCodes,
 	markOverdueReports
@@ -11,6 +12,7 @@ import { evaluateAutoVerifications } from '../services/reports/auto-verify';
 
 export type JobName =
 	| 'claim-expiry'
+	| 'sla-approve'
 	| 'overdue'
 	| 'auto-verify'
 	| 'expire-reports'
@@ -19,6 +21,7 @@ export type JobName =
 
 export const JOB_NAMES: JobName[] = [
 	'claim-expiry',
+	'sla-approve',
 	'overdue',
 	'auto-verify',
 	'expire-reports',
@@ -31,6 +34,8 @@ export async function runJob(name: JobName, now: Date = new Date()): Promise<Rec
 	switch (name) {
 		case 'claim-expiry':
 			return { released: await releaseExpiredClaims(now) };
+		case 'sla-approve':
+			return { approved: await autoApproveOverdueTriage(now) };
 		case 'overdue':
 			return { marked: await markOverdueReports(now) };
 		case 'auto-verify':
@@ -46,6 +51,7 @@ export async function runJob(name: JobName, now: Date = new Date()): Promise<Rec
 
 const SCHEDULES: Array<{ job: JobName; pattern: string }> = [
 	{ job: 'claim-expiry', pattern: '*/15 * * * *' }, // tiap 15 menit
+	{ job: 'sla-approve', pattern: '*/15 * * * *' }, // tiap 15 menit
 	{ job: 'overdue', pattern: '0 * * * *' }, // tiap jam (menit 0)
 	{ job: 'auto-verify', pattern: '5 * * * *' }, // tiap jam (menit 5, setelah overdue)
 	{ job: 'cleanup-sessions', pattern: '30 * * * *' },

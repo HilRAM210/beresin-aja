@@ -41,6 +41,7 @@ const GROUPS: { title: string; description: string; keys: ConfigKey[] }[] = [
 		description: 'Batas waktu pemeriksaan, klaim, verifikasi, dan kedaluwarsa laporan.',
 		keys: [
 			'sla_triage_hours',
+			'auto_approve_after_sla_enabled',
 			'claim_timeout_hours',
 			'verification_deadline_hours',
 			'verification_overdue_hours',
@@ -103,6 +104,11 @@ const FIELDS: Record<ConfigKey, ConfigFieldMeta> = {
 	hotspot_period_days: { label: 'Periode laporan berulang (hari)', min: 1, step: '1' },
 	hotspot_radius_m: { label: 'Radius laporan berulang (m)', min: 1, step: 'any' },
 	sla_triage_hours: { label: 'Batas pemeriksaan laporan (jam)', min: 0, step: 'any' },
+	auto_approve_after_sla_enabled: {
+		label: 'Setujui otomatis setelah batas pemeriksaan (SLA)',
+		hint: 'Hanya laporan dengan estimasi AI yang berhasil; laporan yang butuh bracket manual tetap menunggu petugas.',
+		step: '1'
+	},
 	claim_timeout_hours: { label: 'Batas klaim (jam)', min: 0, step: 'any' },
 	verification_deadline_hours: { label: 'Batas verifikasi (jam)', min: 0, step: 'any' },
 	verification_overdue_hours: { label: 'Batas lewat tenggat verifikasi (jam)', min: 0, step: 'any' },

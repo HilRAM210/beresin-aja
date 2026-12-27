@@ -31,6 +31,8 @@ export const configDefinitions = {
 
 	// ---- SLA & timeout (§1.3) ----
 	sla_triage_hours: { schema: v.pipe(v.number(), v.minValue(0)), default: 12 },
+	/** Auto-approve laporan REPORTED yang lewat SLA triage (hanya bila AI sukses). Default OFF. */
+	auto_approve_after_sla_enabled: { schema: v.boolean(), default: false },
 	claim_timeout_hours: { schema: v.pipe(v.number(), v.minValue(0)), default: 24 },
 	verification_deadline_hours: { schema: v.pipe(v.number(), v.minValue(0)), default: 24 },
 	verification_overdue_hours: { schema: v.pipe(v.number(), v.minValue(0)), default: 72 },

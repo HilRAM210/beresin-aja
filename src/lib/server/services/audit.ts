@@ -8,6 +8,7 @@ export type AuditAction =
 	// Triase & status
 	| 'INVALID_REPORT'
 	| 'UPDATE_STATUS'
+	| 'AUTO_TRIAGE_SLA'
 	| 'SET_MANUAL_BRACKET'
 	| 'CLAIM_REPORT'
 	| 'VERIFY_REPORT'

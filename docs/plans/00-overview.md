@@ -46,7 +46,7 @@ Semua angka di bawah adalah default yang masuk `app_config` (bisa diubah admin, 
 | `hotspot_radius_m` | 30 |
 | Wilayah operasi | Polygon Provinsi Banten (asset GeoJSON, point-in-polygon check) |
 
-Total ±33 key `app_config`, dipusatkan di satu file `config-schema.ts` (default + validasi valibot) yang menjadi sumber seed dan validasi admin.
+Total 34 key `app_config`, dipusatkan di satu file `config-schema.ts` (default + validasi valibot) yang menjadi sumber seed dan validasi admin.
 
 ### 1.3 SLA & Timeout (PRD §2.2, §4.4, §5.3)
 
@@ -61,6 +61,7 @@ CLEANED ──24 jam── eskalasi ke antrian verifikasi petugas (deadline veri
 | Key | Nilai default | Fungsi |
 | --- | --- | --- |
 | `sla_triage_hours` | 12 | Laporan `REPORTED` belum ditriage → antrian prioritas/eskalasi petugas |
+| `auto_approve_after_sla_enabled` | `false` | Bila aktif: laporan `REPORTED` lewat SLA (dan AI sukses, bukan `needs_manual_bracket`) otomatis `VALID`; AI gagal tetap menunggu petugas |
 | `claim_timeout_hours` | 24 | `claimed_expires_at`; lewat → kembali `VALID` |
 | `verification_deadline_hours` | 24 | Eskalasi laporan `CLEANED` ke antrian verifikasi petugas |
 | `verification_overdue_hours` | 72 | `CLEANED` → `OVERDUE_VERIFICATION` |

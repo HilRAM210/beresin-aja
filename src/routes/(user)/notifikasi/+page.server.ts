@@ -55,7 +55,7 @@ export const load: PageServerLoad = async () => {
 			else if (r.status === 'invalid')
 				items.push({ id: `rep-invalid-${r.id}-${r.updatedAt.getTime()}`, title: `Laporan #${r.id} ditolak`, body: `"${r.title}" ditandai tidak sah. Poin dibatalkan dan reputasi berkurang.`, at: r.updatedAt, tone: 'rose', href });
 			else if (r.status === 'valid')
-				items.push({ id: `rep-valid-${r.id}-${r.updatedAt.getTime()}`, title: `Laporan #${r.id} diterima`, body: `"${r.title}" sudah disetujui petugas dan menunggu pembersih. Poin masih menunggu.`, at: r.updatedAt, tone: 'amber', href });
+				items.push({ id: `rep-valid-${r.id}-${r.updatedAt.getTime()}`, title: `Laporan #${r.id} diterima`, body: `"${r.title}" sudah lolos pemeriksaan awal dan siap diklaim pembersih. Poin masih menunggu.`, at: r.updatedAt, tone: 'amber', href });
 			else if (r.status === 'claimed')
 				items.push({ id: `rep-claimed-${r.id}-${r.updatedAt.getTime()}`, title: `Laporan #${r.id} sedang dibersihkan`, body: `"${r.title}" sudah diklaim pembersih.`, at: r.updatedAt, tone: 'violet', href });
 			else if (r.status === 'cleaned' || r.status === 'overdue_verification')
