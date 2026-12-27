@@ -112,6 +112,6 @@
 	});
 </script>
 
-<div class="relative w-full" style={`height:${height}`}>
-	<canvas bind:this={canvas}></canvas>
+<div class="relative w-full min-w-0 overflow-hidden" style={`height:${height}`}>
+	<canvas bind:this={canvas} class="block max-w-full"></canvas>
 </div>

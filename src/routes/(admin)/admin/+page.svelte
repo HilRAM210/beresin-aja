@@ -218,7 +218,7 @@
 	</PageHeader>
 
 	<!-- KPI utama -->
-	<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+	<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
 		<StatCard
 			label="Laporan selesai dalam 48 jam"
 			value={`${formatNumber(kpi.pctVerifiedWithin48)}%`}
@@ -250,7 +250,7 @@
 	</div>
 
 	<!-- KPI ringkas -->
-	<div class="grid gap-4 sm:grid-cols-2">
+	<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 		<StatBreakdownCard
 			label="Proporsi verifikasi otomatis"
 			icon={ClipboardCheck}
@@ -283,8 +283,8 @@
 	</div>
 
 	<!-- Baris 1: peta + menunggu tindakan -->
-	<div class="grid items-stretch gap-5 xl:grid-cols-3">
-		<div class="xl:col-span-2">
+	<div class="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-3">
+		<div class="min-w-0 xl:col-span-2">
 			<SectionCard
 				title="Wilayah Operasional"
 				description="Pantauan sebaran laporan aktif dan selesai di area pilot Provinsi Banten."
@@ -392,8 +392,8 @@
 	</div>
 
 	<!-- Baris 2: tren + komposisi -->
-	<div class="grid items-stretch gap-5 xl:grid-cols-3">
-		<div class="xl:col-span-2">
+	<div class="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-3">
+		<div class="min-w-0 xl:col-span-2">
 			<SectionCard
 				title="Tren Laporan (7 hari terakhir)"
 				description={`Total ${formatNumber(trendTotal)} laporan.`}
