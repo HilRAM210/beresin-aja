@@ -1,5 +1,5 @@
 import { fail } from '@sveltejs/kit';
-import { requireUser } from '#lib/server/auth/guards';
+import { requireUserArea } from '#lib/server/auth/guards';
 import { isDomainError } from '#lib/server/errors';
 import { hit } from '#lib/server/auth/rate-limit';
 import { getUserReportView, getUserSummary } from '#lib/server/services/reports/user';
@@ -14,7 +14,7 @@ function failFromError(err: unknown) {
 }
 
 export const load: PageServerLoad = async ({ params, url }) => {
-	const user = requireUser();
+	const user = requireUserArea();
 	const reportId = Number(params.id);
 	if (!Number.isInteger(reportId) || reportId <= 0) {
 		return { notFound: true as const, reportId: null, user };
@@ -42,7 +42,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
 
 export const actions: Actions = {
 	claim: async ({ params }) => {
-		const actor = requireUser();
+		const actor = requireUserArea();
 		const reportId = Number(params.id);
 		if (!reportId) return fail(400, { message: 'Laporan tidak valid.' });
 		const limit = hit(`claim:${actor.id}`, 20, 10 * 60 * 1000);
@@ -62,7 +62,7 @@ export const actions: Actions = {
 	},
 
 	verify: async ({ request, params }) => {
-		const actor = requireUser();
+		const actor = requireUserArea();
 		const reportId = Number(params.id);
 		if (!reportId) return fail(400, { message: 'Laporan tidak valid.' });
 		const limit = hit(`verify:${actor.id}`, 20, 10 * 60 * 1000);

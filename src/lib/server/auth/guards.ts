@@ -30,13 +30,33 @@ export function requireUser(): SessionUser {
 /**
  * Guard role. `petugas` juga boleh diakses admin; `admin` hanya admin.
  * Role dicek di server, bukan hanya menyembunyikan menu.
+ *
+ * Bila role tidak cocok, redirect ke home sesuai role user
+ * (`homeFor`) — jangan ke `/` mentah, karena `/` adalah area user:
+ * petugas yang membuka `/admin/...` akan nyasar ke beranda warga.
+ * Untuk role `user`, `homeFor` tetap `/` seperti sebelumnya.
  */
 export function requireRole(role: 'petugas' | 'admin'): SessionUser {
 	const user = requireUser();
 	if (role === 'petugas') {
-		if (user.role !== 'petugas' && user.role !== 'admin') redirect(303, '/');
+		if (user.role !== 'petugas' && user.role !== 'admin') redirect(303, homeFor(user.role));
 	} else if (user.role !== 'admin') {
-		redirect(303, '/');
+		redirect(303, homeFor(user.role));
 	}
+	return user;
+}
+
+/**
+ * Guard area user/warga (layout `(user)`): hanya role `user`.
+ * Petugas/admin yang membuka halaman warga — termasuk `/` — diarahkan
+ * ke home panelnya masing-masing, bukan mendarat di layout user.
+ *
+ * Sengaja terpisah dari `requireUser()`: endpoint bersama seperti
+ * upload foto laporan (`/api/reports/[id]/photos`) juga dipakai panel
+ * petugas, jadi `requireUser()` tetap mengizinkan semua role login.
+ */
+export function requireUserArea(): SessionUser {
+	const user = requireUser();
+	if (user.role !== 'user') redirect(303, homeFor(user.role));
 	return user;
 }

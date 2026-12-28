@@ -165,7 +165,9 @@ export async function verifyReport(
 				note
 			});
 
-			await tx
+			// Conditional update anti race: hanya satu verifikasi yang menang.
+			// Kalah race → 0 row → throw di dalam transaksi me-rollback insert & ledger di atas.
+			const updatedClean = await tx
 				.update(reports)
 				.set({
 					status: next,
@@ -174,7 +176,20 @@ export async function verifyReport(
 					bracketFinal: finalBracket,
 					updatedAt: now
 				})
-				.where(eq(reports.id, reportId));
+				.where(
+					and(
+						eq(reports.id, reportId),
+						inArray(reports.status, ['cleaned', 'overdue_verification'])
+					)
+				)
+				.returning({ id: reports.id });
+			if (updatedClean.length === 0) {
+				throw new DomainError(
+					'already_verified',
+					'Laporan sudah diverifikasi orang lain. Muat ulang halaman.',
+					409
+				);
+			}
 
 			// Poin verifikator tercatat terpisah di ledger (walau aktor sama dengan pembersih)
 			await createPending(tx, {
@@ -235,7 +250,8 @@ export async function verifyReport(
 		// Laporan kembali ke VALID; kolom claim/cleaned dibersihkan.
 		// Bukti foto pembersih percobaan ini diarsipkan (voided_at) agar percobaan
 		// berikutnya mulai dari nol; riwayat verifikasi & foto lama tetap tersimpan.
-		await tx
+		// Conditional update anti race (sama seperti branch clean di atas).
+		const updatedRejected = await tx
 			.update(reports)
 			.set({
 				status: next,
@@ -251,7 +267,20 @@ export async function verifyReport(
 				verifiedAt: null,
 				updatedAt: now
 			})
-			.where(eq(reports.id, reportId));
+			.where(
+				and(
+					eq(reports.id, reportId),
+					inArray(reports.status, ['cleaned', 'overdue_verification'])
+				)
+			)
+			.returning({ id: reports.id });
+		if (updatedRejected.length === 0) {
+			throw new DomainError(
+				'already_verified',
+				'Laporan sudah diverifikasi orang lain. Muat ulang halaman.',
+				409
+			);
+		}
 
 		const archived = await tx
 			.update(reportPhotos)

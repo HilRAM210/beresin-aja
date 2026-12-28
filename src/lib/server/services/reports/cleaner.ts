@@ -11,7 +11,7 @@ import { createPending } from '../points/ledger';
 import { estimateBracket } from '../ai/estimate';
 import { deleteObject, getObject, putObject } from '../storage/r2';
 import { assertTransition, type ReportStatus } from './state';
-import { sniffImageMime, type UploadedPhoto } from './create';
+import { extractExifGps, sniffImageMime, type UploadedPhoto } from './create';
 
 const MIME_EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
@@ -118,6 +118,7 @@ export async function uploadCleanerPhotos(
 	}
 
 	const maxBytes = maxSizeMb * 1024 * 1024;
+	const exifByPhoto: Array<{ lat: number; lng: number } | null> = [];
 	for (const photo of photos) {
 		const mime = sniffImageMime(photo.buffer);
 		if (!mime || !MIME_EXT[mime]) {
@@ -137,11 +138,26 @@ export async function uploadCleanerPhotos(
 				422
 			);
 		}
+		// Cross-check EXIF (mismatch-only, sama seperti create.ts): EXIF absen
+		// tetap diterima — hanya EXIF yang jelas jauh dari titik laporan ditolak.
+		const exifGps = await extractExifGps(photo.buffer);
+		exifByPhoto.push(exifGps);
+		if (exifGps) {
+			const exifDist = distanceMeters(exifGps, { lat: report.lat, lng: report.lng });
+			if (exifDist > photoRadiusM) {
+				throw new DomainError(
+					'photo_exif_mismatch',
+					`Lokasi EXIF foto berjarak ${Math.round(exifDist)} m dari titik laporan — maksimal ${photoRadiusM} m. Foto harus diambil di lokasi laporan.`,
+					422
+				);
+			}
+		}
 	}
 
 	const uploadedKeys: string[] = [];
 	try {
-		for (const photo of photos) {
+		for (let i = 0; i < photos.length; i++) {
+			const photo = photos[i];
 			const mime = sniffImageMime(photo.buffer)!;
 			const key = `reports/${reportId}/${stage}/${randomUUID()}.${MIME_EXT[mime]}`;
 			await putObject(key, new Uint8Array(photo.buffer), mime);
@@ -154,6 +170,8 @@ export async function uploadCleanerPhotos(
 				sizeBytes: photo.buffer.length,
 				lat: photo.gps.lat,
 				lng: photo.gps.lng,
+				exifLat: exifByPhoto[i]?.lat ?? null,
+				exifLng: exifByPhoto[i]?.lng ?? null,
 				// timestamp server (upload time), bukan klaim client (PRD §2.4 poin 3)
 				capturedAt: now,
 				createdAt: now

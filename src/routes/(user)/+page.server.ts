@@ -1,5 +1,5 @@
 import { inArray } from 'drizzle-orm';
-import { requireUser } from '#lib/server/auth/guards';
+import { requireUserArea } from '#lib/server/auth/guards';
 import { db } from '#lib/server/db/index';
 import { reports as reportsTable } from '#lib/server/db/schema';
 import { getUserSummary, listBrowseReports } from '#lib/server/services/reports/user';
@@ -20,7 +20,7 @@ type ReportDeadline = {
 };
 
 export const load: PageServerLoad = async () => {
-	const user = requireUser();
+	const user = requireUserArea();
 	await releaseExpiredClaimsLite(user.id);
 
 	const [summary, allActive, mapRows, reporterPoints, runningRows] = await Promise.all([

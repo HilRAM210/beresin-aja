@@ -60,6 +60,26 @@ export function sniffImageMime(buffer: Buffer): string | null {
 }
 
 /**
+ * GPS dari EXIF foto, atau `null` bila absen/gagal dibaca.
+ * Absennya EXIF bukan alasan menolak (foto kamera in-app memang
+ * di-re-encode canvas sehingga EXIF hilang) — hanya dipakai untuk
+ * menolak foto yang EXIF-nya jelas tidak cocok dengan titik laporan.
+ */
+export async function extractExifGps(
+	buffer: Buffer
+): Promise<{ lat: number; lng: number } | null> {
+	try {
+		const ex = await exifr.gps(buffer as unknown as ArrayBuffer);
+		if (ex && Number.isFinite(ex.latitude) && Number.isFinite(ex.longitude)) {
+			return { lat: ex.latitude, lng: ex.longitude };
+		}
+	} catch {
+		// tanpa EXIF → cross-check absen, bukan alasan menolak
+	}
+	return null;
+}
+
+/**
  * Buat laporan baru (PRD §2.2, 01-role-user §3):
  * validasi → gate Banten → radius foto → simpan → deteksi duplicate/recurrence →
  * ledger pelapor pending → AI bracket (fire-and-forget, tidak memblokir alur).
@@ -119,6 +139,7 @@ export async function createReport(
 		);
 	}
 	const maxBytes = maxSizeMb * 1024 * 1024;
+	const exifByPhoto: Array<{ lat: number; lng: number } | null> = [];
 	for (const photo of input.photos) {
 		const detected = sniffImageMime(photo.buffer);
 		if (!detected || !MIME_EXT[detected]) {
@@ -150,6 +171,20 @@ export async function createReport(
 				422
 			);
 		}
+		// Cross-check EXIF (mismatch-only): GPS klaim client bisa dipalsukan,
+		// tapi EXIF bawaan foto yang jelas jauh dari titik laporan ditolak.
+		const exifGps = await extractExifGps(photo.buffer);
+		exifByPhoto.push(exifGps);
+		if (exifGps) {
+			const exifDistance = distanceMeters(exifGps, { lat: input.lat, lng: input.lng });
+			if (exifDistance > photoRadiusM) {
+				throw new DomainError(
+					'photo_exif_mismatch',
+					`Lokasi EXIF foto berjarak ${Math.round(exifDistance)} m dari titik laporan — maksimal ${photoRadiusM} m. Foto harus diambil di lokasi laporan.`,
+					422
+				);
+			}
+		}
 	}
 
 	const now = new Date();
@@ -178,23 +213,16 @@ export async function createReport(
 
 		// --- unggah foto ke R2 & catat baris foto ---
 		const exifChecks: Array<{ id: number; exifLat: number | null; exifLng: number | null }> = [];
-		for (const photo of input.photos) {
+		for (let i = 0; i < input.photos.length; i++) {
+			const photo = input.photos[i];
 			const mime = sniffImageMime(photo.buffer)!;
 			const key = `reports/${reportId}/before_reporter/${randomUUID()}.${MIME_EXT[mime]}`;
 			await putObject(key, new Uint8Array(photo.buffer), mime);
 			uploadedKeys.push(key);
 
-			let exifLat: number | null = null;
-			let exifLng: number | null = null;
-			try {
-				const ex = await exifr.gps(photo.buffer as unknown as ArrayBuffer);
-				if (ex && Number.isFinite(ex.latitude) && Number.isFinite(ex.longitude)) {
-					exifLat = ex.latitude;
-					exifLng = ex.longitude;
-				}
-			} catch {
-				// tanpa EXIF → hanya cross-check yang absen, bukan alasan menolak
-			}
+			// EXIF sudah diekstrak & dicek mismatch pada loop validasi di atas.
+			const exifLat = exifByPhoto[i]?.lat ?? null;
+			const exifLng = exifByPhoto[i]?.lng ?? null;
 
 			const [row] = await db
 				.insert(reportPhotos)

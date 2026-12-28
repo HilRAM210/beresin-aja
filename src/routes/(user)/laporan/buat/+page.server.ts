@@ -1,5 +1,5 @@
 import { fail } from '@sveltejs/kit';
-import { requireUser } from '#lib/server/auth/guards';
+import { requireUserArea } from '#lib/server/auth/guards';
 import { isDomainError } from '#lib/server/errors';
 import { hit } from '#lib/server/auth/rate-limit';
 import { getConfig } from '#lib/server/services/config';
@@ -8,7 +8,7 @@ import { parseInput, createReportSchema } from '#lib/server/services/reports/sch
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async () => {
-	const user = requireUser();
+	const user = requireUserArea();
 	const [
 		maxPhotos,
 		maxPhotoSizeMb,
@@ -38,7 +38,7 @@ export const load: PageServerLoad = async () => {
 export const actions: Actions = {
 	create: async ({ request, getClientAddress }) => {
 		void getClientAddress;
-		const actor = requireUser();
+		const actor = requireUserArea();
 		// rate-limit: 10 laporan / jam / user (01-role-user §3.2)
 		const limit = hit(`lapor:${actor.id}`, 10, 60 * 60 * 1000);
 		if (!limit.allowed) {
