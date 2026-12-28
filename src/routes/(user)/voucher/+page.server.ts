@@ -1,5 +1,5 @@
 import { fail } from '@sveltejs/kit';
-import { requireUser } from '#lib/server/auth/guards';
+import { requireUserArea } from '#lib/server/auth/guards';
 import { isDomainError } from '#lib/server/errors';
 import { hit } from '#lib/server/auth/rate-limit';
 import { listUserRedemptions, listVoucherCatalog, redeemVoucher } from '#lib/server/services/voucher/redeem';
@@ -7,7 +7,7 @@ import { getUserSummary } from '#lib/server/services/reports/user';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async () => {
-	const user = requireUser();
+	const user = requireUserArea();
 	const [catalog, redemptions, summary] = await Promise.all([
 		listVoucherCatalog(),
 		listUserRedemptions(user.id),
@@ -18,7 +18,7 @@ export const load: PageServerLoad = async () => {
 
 export const actions: Actions = {
 	redeem: async ({ request }) => {
-		const actor = requireUser();
+		const actor = requireUserArea();
 		const limit = hit(`redeem:${actor.id}`, 10, 10 * 60 * 1000);
 		if (!limit.allowed) {
 			return fail(429, {

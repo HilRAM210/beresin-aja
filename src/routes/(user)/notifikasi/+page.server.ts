@@ -1,5 +1,5 @@
 import { desc, eq, or } from 'drizzle-orm';
-import { requireUser } from '#lib/server/auth/guards';
+import { requireUserArea } from '#lib/server/auth/guards';
 import { db } from '#lib/server/db/index';
 import { reports } from '#lib/server/db/schema';
 import type { PageServerLoad } from './$types';
@@ -10,7 +10,7 @@ import type { PageServerLoad } from './$types';
  * melibatkan user (pelapor / pembersih / verifikator), urut perubahan terbaru.
  */
 export const load: PageServerLoad = async () => {
-	const user = requireUser();
+	const user = requireUserArea();
 	const rows = await db
 		.select({
 			id: reports.id,

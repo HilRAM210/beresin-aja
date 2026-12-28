@@ -1,6 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import { actionLimitMessage, limitAction } from '#lib/server/auth/rate-limit';
-import { requireUser } from '#lib/server/auth/guards';
+import { requireUserArea } from '#lib/server/auth/guards';
 import { isDomainError } from '#lib/server/errors';
 import { getUserSummary, listUserLedger } from '#lib/server/services/reports/user';
 import { releaseExpiredClaimsLite, listMyClaimedTasks } from '#lib/server/services/reports/actions-user';
@@ -12,7 +12,7 @@ function clean(v: FormDataEntryValue | null): string {
 }
 
 export const load: PageServerLoad = async () => {
-	const user = requireUser();
+	const user = requireUserArea();
 	await releaseExpiredClaimsLite(user.id);
 
 	const [summary, ledger, tasks, userHasPassword] = await Promise.all([
@@ -42,7 +42,7 @@ export const load: PageServerLoad = async () => {
 
 export const actions: Actions = {
 	name: async ({ request }) => {
-		const user = requireUser();
+		const user = requireUserArea();
 		const rateGate = limitAction('profil-nama', user.id, 10, 600000);
 		if (!rateGate.allowed) return fail(429, { message: actionLimitMessage(rateGate.retryAfterSec) });
 		const form = await request.formData();
@@ -55,7 +55,7 @@ export const actions: Actions = {
 		}
 	},
 	password: async ({ request }) => {
-		const user = requireUser();
+		const user = requireUserArea();
 		const rateGate = limitAction('profil-password', user.id, 5, 900000);
 		if (!rateGate.allowed) return fail(429, { message: actionLimitMessage(rateGate.retryAfterSec) });
 		const form = await request.formData();

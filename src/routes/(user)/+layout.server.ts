@@ -1,8 +1,11 @@
 import type { LayoutServerLoad } from './$types';
-import { requireUser } from '#lib/server/auth/guards';
+import { requireUserArea } from '#lib/server/auth/guards';
 
-/** Semua halaman warga butuh login (PRD §2.2). */
+/**
+ * Semua halaman warga butuh login sebagai role `user` (PRD §2.2).
+ * Petugas/admin diarahkan ke home panelnya (`/petugas` / `/admin`).
+ */
 export const load: LayoutServerLoad = () => {
-	const user = requireUser();
+	const user = requireUserArea();
 	return { user };
 };

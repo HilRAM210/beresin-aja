@@ -1,5 +1,5 @@
 import { inArray } from 'drizzle-orm';
-import { requireUser } from '#lib/server/auth/guards';
+import { requireUserArea } from '#lib/server/auth/guards';
 import { db } from '#lib/server/db/index';
 import { reports as reportsTable } from '#lib/server/db/schema';
 import { getConfig } from '#lib/server/services/config';
@@ -16,7 +16,7 @@ export type ReportDeadline = {
 const HOUR_MS = 60 * 60 * 1000;
 
 export const load: PageServerLoad = async ({ url }) => {
-	const user = requireUser();
+	const user = requireUserArea();
 	const lat = Number(url.searchParams.get('lat'));
 	const lng = Number(url.searchParams.get('lng'));
 	const hasPos = Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0;
