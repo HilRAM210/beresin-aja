@@ -33,7 +33,9 @@ const GROUPS: { title: string; description: string; keys: ConfigKey[] }[] = [
 			'verifier_min_reputation',
 			'duplicate_radius_m',
 			'duplicate_window_hours',
-			'hotspot_radius_m'
+			'hotspot_radius_m',
+			'report_area_banten_enabled',
+			'report_area_outside_banten_enabled'
 		]
 	},
 	{
@@ -103,6 +105,16 @@ const FIELDS: Record<ConfigKey, ConfigFieldMeta> = {
 	hotspot_threshold: { label: 'Ambang laporan berulang (jumlah)', min: 1, step: '1' },
 	hotspot_period_days: { label: 'Periode laporan berulang (hari)', min: 1, step: '1' },
 	hotspot_radius_m: { label: 'Radius laporan berulang (m)', min: 1, step: 'any' },
+	report_area_banten_enabled: {
+		label: 'Izinkan laporan di wilayah Banten',
+		hint: 'Matikan bila laporan dari Banten tidak diterima.',
+		step: '1'
+	},
+	report_area_outside_banten_enabled: {
+		label: 'Izinkan laporan di luar Banten',
+		hint: 'Aktifkan bila laporan dari luar Provinsi Banten diterima.',
+		step: '1'
+	},
 	sla_triage_hours: { label: 'Batas pemeriksaan laporan (jam)', min: 0, step: 'any' },
 	auto_approve_after_sla_enabled: {
 		label: 'Setujui otomatis setelah batas pemeriksaan (SLA)',

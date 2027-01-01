@@ -9,6 +9,8 @@ describe('config-schema', () => {
 		expect(CONFIG_DEFAULTS.auto_verify_point_ratio).toBeCloseTo(0.7);
 		expect(CONFIG_DEFAULTS.hotspot_threshold).toBe(3);
 		expect(CONFIG_DEFAULTS.hotspot_period_days).toBe(30);
+		expect(CONFIG_DEFAULTS.report_area_banten_enabled).toBe(true);
+		expect(CONFIG_DEFAULTS.report_area_outside_banten_enabled).toBe(false);
 	});
 
 	it('mem-parse string dari form admin', () => {

@@ -86,7 +86,9 @@
 				const body = await res.json();
 				areaError = body.inArea
 					? null
-					: 'Lokasi di luar wilayah operasional. Laporan hanya bisa dibuat di Provinsi Banten.';
+					: body.inBanten
+						? 'Wilayah Banten saat ini tidak menerima laporan.'
+						: 'Lokasi di luar wilayah operasional. Beresin Aja baru beroperasi di Provinsi Banten.';
 			} catch {
 				// jaringan gagal → biarkan validasi server yang memutuskan
 			}
@@ -305,9 +307,9 @@
 						{#if !hasGps}
 							Menunggu GPS
 						{:else if areaError}
-							Di luar Banten
+							Di luar wilayah yang diizinkan
 						{:else}
-							Dalam wilayah Banten ✓
+							Wilayah diizinkan ✓
 						{/if}
 					</p>
 				</div>
@@ -406,7 +408,7 @@
 			<p class="mt-2 text-center text-xs text-muted">
 				Kamu akan mendapat {data.points.reporter} poin setelah laporan selesai.
 			</p>
-			<p class="mt-1 text-center text-xs text-muted">Laporan hanya untuk wilayah operasional Banten.</p>
+			<p class="mt-1 text-center text-xs text-muted">Laporan hanya untuk wilayah operasional yang diizinkan.</p>
 		</div>
 	</form>
 </section>

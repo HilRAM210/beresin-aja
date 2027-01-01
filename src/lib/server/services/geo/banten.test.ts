@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DomainError } from '../../errors';
-import { assertInBanten, isInBanten } from './banten';
+import { isAllowedReportArea, isInBanten } from './banten';
+
+const SERANG = { lat: -6.12, lng: 106.15 };
+const JAKARTA = { lat: -6.2, lng: 106.82 };
 
 describe('isInBanten', () => {
 	it('kota di Banten → true', () => {
@@ -17,18 +19,28 @@ describe('isInBanten', () => {
 	});
 });
 
-describe('assertInBanten', () => {
-	it('melempar DomainError dengan pesan jelas untuk lokasi di luar wilayah', () => {
-		expect(() => assertInBanten(-6.2, 106.82)).toThrowError(DomainError);
-		try {
-			assertInBanten(-6.2, 106.82);
-		} catch (err) {
-			expect((err as DomainError).code).toBe('out_of_area');
-			expect((err as DomainError).message).toContain('Banten');
-		}
+describe('isAllowedReportArea', () => {
+	it('default (Banten saja): Banten lolos, luar ditolak', () => {
+		const opts = { allowBanten: true, allowOutsideBanten: false };
+		expect(isAllowedReportArea(SERANG.lat, SERANG.lng, opts)).toBe(true);
+		expect(isAllowedReportArea(JAKARTA.lat, JAKARTA.lng, opts)).toBe(false);
 	});
 
-	it('lolos untuk lokasi di dalam Banten', () => {
-		expect(() => assertInBanten(-6.12, 106.15)).not.toThrow();
+	it('keduanya aktif: di mana pun lolos', () => {
+		const opts = { allowBanten: true, allowOutsideBanten: true };
+		expect(isAllowedReportArea(SERANG.lat, SERANG.lng, opts)).toBe(true);
+		expect(isAllowedReportArea(JAKARTA.lat, JAKARTA.lng, opts)).toBe(true);
+	});
+
+	it('hanya luar Banten: Banten ditolak, luar lolos', () => {
+		const opts = { allowBanten: false, allowOutsideBanten: true };
+		expect(isAllowedReportArea(SERANG.lat, SERANG.lng, opts)).toBe(false);
+		expect(isAllowedReportArea(JAKARTA.lat, JAKARTA.lng, opts)).toBe(true);
+	});
+
+	it('keduanya mati: semua ditolak', () => {
+		const opts = { allowBanten: false, allowOutsideBanten: false };
+		expect(isAllowedReportArea(SERANG.lat, SERANG.lng, opts)).toBe(false);
+		expect(isAllowedReportArea(JAKARTA.lat, JAKARTA.lng, opts)).toBe(false);
 	});
 });

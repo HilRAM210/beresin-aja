@@ -28,6 +28,9 @@ export const configDefinitions = {
 	hotspot_threshold: { schema: v.pipe(v.number(), v.integer(), v.minValue(1)), default: 3 },
 	hotspot_period_days: { schema: v.pipe(v.number(), v.integer(), v.minValue(1)), default: 30 },
 	hotspot_radius_m: { schema: v.pipe(v.number(), v.minValue(1)), default: 30 },
+	/** Wilayah laporan yang diterima. Default = perilaku lama: Banten saja. */
+	report_area_banten_enabled: { schema: v.boolean(), default: true },
+	report_area_outside_banten_enabled: { schema: v.boolean(), default: false },
 
 	// ---- SLA & timeout (§1.3) ----
 	sla_triage_hours: { schema: v.pipe(v.number(), v.minValue(0)), default: 12 },
