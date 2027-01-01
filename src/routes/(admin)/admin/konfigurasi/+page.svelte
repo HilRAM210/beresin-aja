@@ -15,7 +15,10 @@
 	let draftText = $state<Record<string, string>>({});
 	let draftBool = $state<Record<string, boolean>>({});
 
-	function syncDraft() {
+	// ponytail: init dari data server SEKALI (bukan $effect re-sync tiap `data` berubah)
+	// agar draft tidak di-reset saat enhance me-revalidate `data` pasca-simpan.
+	{
+		// svelte-ignore state_referenced_locally
 		const text: Record<string, string> = {};
 		const bool: Record<string, boolean> = {};
 		for (const [key, value] of Object.entries(data.values)) {
@@ -25,11 +28,6 @@
 		draftText = text;
 		draftBool = bool;
 	}
-
-	// Nilai awal selalu ikut data server (mis. setelah simpan).
-	$effect(() => {
-		syncDraft();
-	});
 
 	// Sukses lewat toast; error tetap tampil sebagai banner yang persisten.
 	$effect(() => {

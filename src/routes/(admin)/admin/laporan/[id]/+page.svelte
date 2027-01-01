@@ -178,10 +178,13 @@
 		photoFormEl?.requestSubmit();
 	}
 
-	// Nilai form selalu mengikuti laporan terpilih.
+	// ponytail: seed form hanya saat laporan BERGANTI (id berubah), bukan tiap `detail`
+	// baru — effect tanpa guard ini menghapus alasan yang baru diketik tiap invalidate.
+	let seededReportId: number | null = null;
 	$effect(() => {
 		const report = detail?.report;
-		if (!report) return;
+		if (!report || report.id === seededReportId) return;
+		seededReportId = report.id;
 		statusValue = report.status ?? '';
 		statusReason = '';
 		statusError = '';

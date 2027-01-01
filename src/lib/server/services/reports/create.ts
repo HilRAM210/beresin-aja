@@ -6,7 +6,7 @@ import { reportPhotos, reports } from '../../db/schema';
 import { DomainError } from '../../errors';
 import { writeAudit } from '../audit';
 import { getConfig } from '../config';
-import { assertInBanten } from '../geo/banten';
+import { assertReportAreaAllowed } from '../geo/report-area';
 import { distanceMeters } from '../geo/distance';
 import { createPending, revokePendingForReport } from '../points/ledger';
 import { deleteObject, getObject, putObject } from '../storage/r2';
@@ -115,7 +115,7 @@ export async function createReport(
 	]);
 
 	// --- validasi titik laporan ---
-	assertInBanten(input.lat, input.lng);
+	await assertReportAreaAllowed(input.lat, input.lng);
 
 	// titik boleh digeser dari GPS perangkat, maks `pin_drag_max_m`
 	const dragDistance = distanceMeters(input.deviceGps, { lat: input.lat, lng: input.lng });

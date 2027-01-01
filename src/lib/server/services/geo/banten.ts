@@ -78,13 +78,18 @@ export function isInBanten(lat: number, lng: number): boolean {
 	return POLYGONS.some((ring) => pointInRing(lng, lat, ring));
 }
 
-/** Guard untuk create laporan: lempar DomainError bila di luar Banten (AC: pesan jelas). */
-export function assertInBanten(lat: number, lng: number): void {
-	if (!isInBanten(lat, lng)) {
-		throw new DomainError(
-			'out_of_area',
-			'Lokasi di luar wilayah operasional Banten. Beresin Aja baru beroperasi di Provinsi Banten.',
-			422
-		);
-	}
+/** True bila titik diizinkan oleh konfigurasi wilayah laporan. */
+export function isAllowedReportArea(
+	lat: number,
+	lng: number,
+	opts: { allowBanten: boolean; allowOutsideBanten: boolean }
+): boolean {
+	return isInBanten(lat, lng) ? opts.allowBanten : opts.allowOutsideBanten;
+}
+
+/** Pesan penolakan sesuai sisi wilayah titiknya. */
+export function outOfAreaMessage(inBanten: boolean): string {
+	return inBanten
+		? 'Wilayah Banten saat ini tidak menerima laporan.'
+		: 'Lokasi di luar wilayah operasional Banten. Beresin Aja baru beroperasi di Provinsi Banten.';
 }
